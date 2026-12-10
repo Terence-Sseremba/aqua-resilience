@@ -7,7 +7,9 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "notion:verify": "tsx server/notion/scripts/verify-live.ts"
+    "notion:verify": "tsx server/notion/scripts/verify-live.ts",
+    "start:api": "tsx server/routes/index.ts",
+    "dev:api": "tsx watch server/routes/index.ts"
   },
   "dependencies": {
     "@notionhq/client": "^5.35.0"
