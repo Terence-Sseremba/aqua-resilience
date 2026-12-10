@@ -1,0 +1,107 @@
+import type { IncomingMessage, ServerResponse } from "node:http"
+import { NotionActionNotFoundError } from "../notion/errors"
+import type { NotionAdapter } from "../notion/adapter"
+import type { PreparednessAction } from "../notion/types"
+import { mapError, methodNotAllowed, RequestValidationError } from "./errors"
+import { readJsonBody, sendFailure, sendSuccess } from "./http"
+import { validateCreateAction, validateStatusPatch } from "./validate"
+
+export interface RouteActionsOptions {
+  getAdapter: () => NotionAdapter
+}
+
+const COLLECTION_PATH = /^\/api\/actions\/?$/
+const ITEM_PATH = /^\/api\/actions\/([^/]+)$/
+const NOTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Copies the six public fields, so nothing else from Notion can leave the server. */
+function toActionJson(action: PreparednessAction) {
+  return {
+    id: action.id,
+    title: action.title,
+    description: action.description,
+    priority: action.priority,
+    status: action.status,
+    communityScenario: action.communityScenario,
+  }
+}
+
+/**
+ * Serves the routes under /api/actions. Returns true when the path matched.
+ * Every failure is written here, so a request on these routes never hangs.
+ */
+export async function routeActions(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: RouteActionsOptions
+): Promise<boolean> {
+  const pathname = (request.url ?? "/").split("?", 1)[0] ?? "/"
+  const item = ITEM_PATH.exec(pathname)
+  const isCollection = item === null && COLLECTION_PATH.test(pathname)
+  if (item === null && !isCollection) return false
+  try {
+    const adapter = options.getAdapter()
+    if (item !== null) {
+      await handleItem(request, response, item, adapter)
+    } else {
+      await handleCollection(request, response, adapter)
+    }
+  } catch (error) {
+    sendFailure(response, mapError(error))
+  }
+  return true
+}
+
+/** GET lists the newest actions; POST creates one. */
+async function handleCollection(
+  request: IncomingMessage,
+  response: ServerResponse,
+  adapter: NotionAdapter
+): Promise<void> {
+  const method = request.method ?? "GET"
+  if (method === "GET") {
+    const page = await adapter.listActions()
+    sendSuccess(response, 200, { actions: page.actions.map(toActionJson) })
+    return
+  }
+  if (method === "POST") {
+    const result = validateCreateAction(await readJsonBody(request))
+    if (!result.ok) throw new RequestValidationError(result.issues)
+    const action = await adapter.createAction(result.value)
+    sendSuccess(response, 201, { action: toActionJson(action) })
+    return
+  }
+  sendFailure(response, methodNotAllowed("GET, POST"))
+}
+
+/** PATCH changes the status of one action. */
+async function handleItem(
+  request: IncomingMessage,
+  response: ServerResponse,
+  item: RegExpExecArray,
+  adapter: NotionAdapter
+): Promise<void> {
+  if (request.method !== "PATCH") {
+    sendFailure(response, methodNotAllowed("PATCH"))
+    return
+  }
+  const id = readItemId(item)
+  if (id === null) {
+    throw new NotionActionNotFoundError("The ID in the path is not an action ID.")
+  }
+  const result = validateStatusPatch(await readJsonBody(request))
+  if (!result.ok) throw new RequestValidationError(result.issues)
+  const action = await adapter.updateAction(id, result.value)
+  sendSuccess(response, 200, { action: toActionJson(action) })
+}
+
+/** Returns the action ID in the path, or null when it is not a Notion page ID. */
+function readItemId(item: RegExpExecArray): string | null {
+  let segment: string
+  try {
+    segment = decodeURIComponent(item[1] ?? "")
+  } catch {
+    return null
+  }
+  return NOTION_ID.test(segment) ? segment : null
+}

@@ -7,6 +7,7 @@ import {
 import { loadNotionConfig } from "../notion/config"
 import { endpointNotFound, internalError, mapError, methodNotAllowed } from "./errors"
 import { sendFailure, sendJson } from "./http"
+import { routeActions } from "./actions"
 
 export interface CreateAppOptions {
   /** Builds the adapter when the first action request arrives, so a server
@@ -49,7 +50,10 @@ async function handleRequest(
     }
     return
   }
-  sendFailure(response, endpointNotFound)
+  const handled = await routeActions(request, response, { getAdapter: options.getAdapter })
+  if (!handled) {
+    sendFailure(response, endpointNotFound)
+  }
 }
 
 /**
