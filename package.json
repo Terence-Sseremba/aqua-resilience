@@ -1,24 +1,27 @@
 {
-  "name": "aqua-resilience",
+  "name": "aquaresilience",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A community-driven water resilience platform that helps communities anticipate water shortages, manage available resources and coordinate preparedness actions.",
+  "workspaces": ["frontend", "server", "shared"],
+  "engines": { "node": ">=26 <27", "npm": ">=11 <12" },
+  "packageManager": "npm@11.21.3",
   "scripts": {
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "dev:server": "npm run dev --workspace=server",
+    "build:shared": "npm run build --workspace=shared",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces && tsc --project tsconfig.tools.json",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "notion:verify": "tsx server/notion/scripts/verify-live.ts"
-  },
-  "dependencies": {
-    "@notionhq/client": "^5.35.0"
+    "build:frontend": "npm run build:shared && npm run build --workspace=frontend",
+    "build:server": "npm run build:shared && npm run build --workspace=server",
+    "build": "npm run build:server && npm run build --workspace=frontend",
+    "start:server": "npm run start --workspace=server",
+    "verify:startup": "node scripts/verify-startup.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "tsx": "^4.23.15",
-    "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
-  },
-  "engines": {
-    "node": ">=20"
+    "@types/node": "26.6.12",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }
