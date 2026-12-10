@@ -8,6 +8,8 @@ import { validateCreateAction, validateStatusPatch } from "./validate"
 
 export interface RouteActionsOptions {
   getAdapter: () => NotionAdapter
+  /** Receives one line when Notion or the server fails. Rejected requests are not logged. */
+  log: (line: string) => void
 }
 
 const COLLECTION_PATH = /^\/api\/actions\/?$/
@@ -47,7 +49,11 @@ export async function routeActions(
       await handleCollection(request, response, adapter)
     }
   } catch (error) {
-    sendFailure(response, mapError(error))
+    const mapped = mapError(error)
+    if (mapped.status >= 500 || mapped.status === 429) {
+      options.log(`[actions] ${request.method ?? "GET"} ${pathname} failed: ${mapped.logCode}`)
+    }
+    sendFailure(response, mapped)
   }
   return true
 }

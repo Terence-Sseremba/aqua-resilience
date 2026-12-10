@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest"
-import { APIErrorCode } from "@notionhq/client"
-import { makeNotionPage, notionApiError } from "../notion/test-support"
+import { APIErrorCode, RequestTimeoutError } from "@notionhq/client"
+import { createNotionAdapter } from "../notion/adapter"
+import { makeFakeClient, makeNotionPage, notionApiError, type FakeClientBehavior } from "../notion/test-support"
+import { createApp } from "./app"
 import {
   call,
+  listen,
   queryPage,
   TEST_DATA_SOURCE_ID,
   TEST_ENV,
   TEST_PAGE_ID,
+  TEST_TOKEN,
   withTestServer,
 } from "./test-support"
 
@@ -346,5 +350,156 @@ describe("request errors on the action routes", () => {
         expect(queries).toBe(1)
       }
     )
+  })
+})
+
+describe("failures from Notion", () => {
+  it.each([
+    ["notion_network", new RequestTimeoutError()],
+    [
+      "notion_permission",
+      notionApiError({ code: APIErrorCode.RestrictedResource, status: 403 }),
+    ],
+  ])("answers 503 for %s", async (logCode, thrown) => {
+    await withTestServer(
+      {
+        query: async () => {
+          throw thrown
+        },
+      },
+      TEST_ENV,
+      async ({ baseUrl, logLines }) => {
+        const response = await call(baseUrl, "GET", "/api/actions")
+        expect(response.status).toBe(503)
+        expect(response.body).toEqual({
+          ok: false,
+          error: {
+            code: "INTEGRATION_UNAVAILABLE",
+            message: "The action store is not available right now. Try again later.",
+          },
+        })
+        expect(logLines).toEqual([`[actions] GET /api/actions failed: ${logCode}`])
+      }
+    )
+  })
+
+  it("answers 503 without credentials and never sends the reason", async () => {
+    await withTestServer({}, {}, async ({ baseUrl, logLines }) => {
+      const response = await call(baseUrl, "GET", "/api/actions")
+      expect(response.status).toBe(503)
+      expect(response.body).toMatchObject({ ok: false, error: { code: "INTEGRATION_UNAVAILABLE" } })
+      expect(response.text).not.toContain("NOTION_TOKEN")
+      expect(logLines).toEqual(["[actions] GET /api/actions failed: notion_credentials_missing"])
+    })
+  })
+
+  it("answers 429 with Retry-After when Notion gives a wait time", async () => {
+    await withTestServer(
+      {
+        query: async () => {
+          throw notionApiError({
+            code: APIErrorCode.RateLimited,
+            status: 429,
+            headers: { "retry-after": "7" },
+          })
+        },
+      },
+      TEST_ENV,
+      async ({ baseUrl, logLines }) => {
+        const response = await call(baseUrl, "GET", "/api/actions")
+        expect(response.status).toBe(429)
+        expect(response.headers.get("retry-after")).toBe("7")
+        expect(response.body).toMatchObject({
+          ok: false,
+          error: {
+            code: "INTEGRATION_UNAVAILABLE",
+            message: "The action store is limiting requests. Try again later.",
+          },
+        })
+        expect(logLines).toEqual(["[actions] GET /api/actions failed: notion_rate_limited"])
+      }
+    )
+  })
+
+  it("answers 500 and keeps serving when the server fails unexpectedly", async () => {
+    // The adapter translates every error from a Notion call, so an unexpected
+    // failure is one thrown while the adapter is built, outside that translation.
+    let attempts = 0
+    const logLines: string[] = []
+    const client = makeFakeClient({ query: async () => queryPage() })
+    const server = createApp({
+      getAdapter: () => {
+        attempts += 1
+        if (attempts === 1) {
+          throw new TypeError(`secret detail ${TEST_TOKEN}`)
+        }
+        return createNotionAdapter({
+          config: { notionToken: TEST_TOKEN, dataSourceId: TEST_DATA_SOURCE_ID },
+          client,
+        })
+      },
+      log: line => logLines.push(line),
+    })
+    const baseUrl = await listen(server)
+    try {
+      const response = await call(baseUrl, "GET", "/api/actions")
+      expect(response.status).toBe(500)
+      expect(response.body).toEqual({
+        ok: false,
+        error: { code: "INTERNAL_ERROR", message: "The server could not handle the request." },
+      })
+      expect(logLines).toEqual(["[actions] GET /api/actions failed: TypeError"])
+      const next = await call(baseUrl, "GET", "/api/actions")
+      expect(next.status).toBe(200)
+    } finally {
+      await new Promise<void>(resolve => server.close(() => resolve()))
+    }
+  })
+
+  it("never sends the token in any response", async () => {
+    // Every route and every kind of failure, with Notion working and with it down.
+    const behaviors: FakeClientBehavior[] = [
+      {
+        query: async () => queryPage(),
+        create: async () => makeNotionPage({}),
+        update: async () => makeNotionPage({}),
+      },
+      {
+        query: async () => {
+          throw new Error("Notion is down")
+        },
+        create: async () => {
+          throw new Error("Notion is down")
+        },
+        update: async () => {
+          throw new Error("Notion is down")
+        },
+      },
+    ]
+    const requests: Array<[string, string, unknown]> = [
+      ["GET", "/api/actions", undefined],
+      ["POST", "/api/actions", { title: "A title" }],
+      ["PATCH", `/api/actions/${TEST_PAGE_ID}`, { status: "Done" }],
+      ["POST", "/api/actions", { title: "" }],
+      ["PATCH", "/api/actions/not-an-id", { status: "Done" }],
+      ["GET", "/api/nothing", undefined],
+    ]
+    for (const behavior of behaviors) {
+      await withTestServer(behavior, TEST_ENV, async ({ baseUrl }) => {
+        for (const [method, path, body] of requests) {
+          const response = await call(baseUrl, method, path, body)
+          expect(response.text).not.toContain(TEST_TOKEN)
+        }
+      })
+    }
+  })
+
+  it("does not log a rejected request", async () => {
+    await withTestServer({}, TEST_ENV, async ({ baseUrl, logLines }) => {
+      await call(baseUrl, "POST", "/api/actions", { title: "" })
+      await call(baseUrl, "PATCH", "/api/actions/not-an-id", { status: "Done" })
+      await call(baseUrl, "PATCH", "/api/actions/not-an-id", "no-json")
+      expect(logLines).toEqual([])
+    })
   })
 })

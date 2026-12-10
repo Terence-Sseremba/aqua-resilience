@@ -24,7 +24,7 @@ export interface CreateAppOptions {
 export function createApp(options: CreateAppOptions): Server {
   const log = options.log ?? (line => console.error(line))
   return createServer((request, response) => {
-    handleRequest(request, response, options).catch(error => {
+    handleRequest(request, response, options, log).catch(error => {
       // The last resort: a failure outside the routes must not hang the client.
       log(`[actions] unhandled failure: ${error instanceof Error ? error.name : "Error"}`)
       if (!response.headersSent) {
@@ -39,7 +39,8 @@ export function createApp(options: CreateAppOptions): Server {
 async function handleRequest(
   request: IncomingMessage,
   response: ServerResponse,
-  options: CreateAppOptions
+  options: CreateAppOptions,
+  log: (line: string) => void
 ): Promise<void> {
   const pathname = (request.url ?? "/").split("?", 1)[0] ?? "/"
   if (pathname === "/api/health") {
@@ -50,7 +51,7 @@ async function handleRequest(
     }
     return
   }
-  const handled = await routeActions(request, response, { getAdapter: options.getAdapter })
+  const handled = await routeActions(request, response, { getAdapter: options.getAdapter, log })
   if (!handled) {
     sendFailure(response, endpointNotFound)
   }
