@@ -1,0 +1,14 @@
+{
+  "name": "@aquaresilience/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "npm run build --workspace=@aquaresilience/shared",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit --project tsconfig.check.json",
+    "build": "tsc",
+    "start": "node dist/src/index.js"
+  },
+  "dependencies": { "@aquaresilience/shared": "0.1.0" }
+}

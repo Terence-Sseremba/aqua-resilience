@@ -1,0 +1,19 @@
+{
+  "name": "@aquaresilience/frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "npm run build --workspace=@aquaresilience/shared",
+    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build"
+  },
+  "dependencies": { "@aquaresilience/shared": "0.1.0", "react": "19.3.1", "react-dom": "19.3.1" },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.2"
+  }
+}
