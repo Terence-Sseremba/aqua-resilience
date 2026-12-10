@@ -1,9 +1,15 @@
-import type { CreatePageParameters, RichTextItemRequest } from "@notionhq/client"
+import type {
+  CreatePageParameters,
+  PageObjectResponse,
+  QueryDataSourceResponse,
+  RichTextItemRequest,
+} from "@notionhq/client"
 import { NotionInvalidInputError } from "./errors"
 import type {
   ActionPriority,
   ActionStatus,
   NormalizedCreateActionInput,
+  PreparednessAction,
 } from "./types"
 
 /** Notion property names in the Preparedness Actions data source. */
@@ -117,4 +123,69 @@ export function toPageProperties(input: NormalizedCreateActionInput): PageProper
       rich_text: input.communityScenario === null ? [] : [textItem(input.communityScenario)],
     },
   }
+}
+
+function richTextToPlainText(items: ReadonlyArray<{ plain_text: string }>): string | null {
+  const text = items.map(item => item.plain_text).join("")
+  return text === "" ? null : text
+}
+
+function readTextProperty(page: PageObjectResponse, propertyName: string): string | null {
+  const property = page.properties[propertyName]
+  if (property === undefined || property.type !== "rich_text") return null
+  return richTextToPlainText(property.rich_text)
+}
+
+function readEnumProperty<T extends string>(
+  page: PageObjectResponse,
+  propertyName: string,
+  allowed: readonly T[]
+): T | null {
+  const property = page.properties[propertyName]
+  if (property === undefined || property.type !== "select") return null
+  const optionName = property.select === null ? null : property.select.name
+  if (optionName === null || !(allowed as readonly string[]).includes(optionName)) {
+    return null
+  }
+  // Membership was just checked against `allowed` at runtime.
+  return optionName as T
+}
+
+/**
+ * Maps a Notion page to an action. A priority or status that is missing or
+ * not one of the supported values becomes null, so one unusual row never
+ * breaks the whole list.
+ */
+export function fromPageObject(page: PageObjectResponse): PreparednessAction {
+  const titleProperty = page.properties["Title"]
+  const title =
+    titleProperty !== undefined && titleProperty.type === "title"
+      ? titleProperty.title.map(item => item.plain_text).join("")
+      : ""
+  return {
+    id: page.id,
+    title,
+    description: readTextProperty(page, "Description"),
+    priority: readEnumProperty(page, "Priority", PRIORITIES),
+    status: readEnumProperty(page, "Status", STATUSES),
+    communityScenario: readTextProperty(page, "Community/Scenario"),
+  }
+}
+
+/**
+ * True when a query or retrieve result is a full page object. Results can
+ * also be partial pages (only an ID) or data source objects; those are not
+ * actions.
+ */
+export function isFullPageObject(
+  result: QueryDataSourceResponse["results"][number]
+): result is PageObjectResponse {
+  return result.object === "page" && "properties" in result
+}
+
+/** Compares two Notion IDs ignoring dashes and case. */
+export function sameNotionId(left: string, right: string): boolean {
+  return (
+    left.toLowerCase().replaceAll("-", "") === right.toLowerCase().replaceAll("-", "")
+  )
 }
