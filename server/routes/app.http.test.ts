@@ -153,7 +153,10 @@ describe("POST /api/actions", () => {
 describe("PATCH /api/actions/:id", () => {
   it("changes the status and returns the action", async () => {
     await withTestServer(
-      { update: async () => makeNotionPage({ status: "In progress" }) },
+      {
+        retrieve: async () => makeNotionPage({ status: "Not started" }),
+        update: async () => makeNotionPage({ status: "In progress" }),
+      },
       TEST_ENV,
       async ({ baseUrl, client }) => {
         const response = await call(
@@ -274,9 +277,10 @@ describe("request errors on the action routes", () => {
   it("answers 404 for an unknown action ID", async () => {
     await withTestServer(
       {
-        update: async () => {
+        retrieve: async () => {
           throw notionApiError({ code: APIErrorCode.ObjectNotFound, status: 404 })
         },
+        update: async () => makeNotionPage({}),
       },
       TEST_ENV,
       async ({ baseUrl }) => {
@@ -378,7 +382,10 @@ describe("failures from Notion", () => {
             message: "The action store is not available right now. Try again later.",
           },
         })
-        expect(logLines).toEqual([`[actions] GET /api/actions failed: ${logCode}`])
+        // The spec says the adapter's message goes to the server log, never to the client.
+        expect(logLines).toHaveLength(1)
+        expect(logLines[0]).toMatch(new RegExp(`^\\[actions\\] GET /api/actions failed: ${logCode}: .+`))
+        expect(logLines[0]).not.toContain(TEST_TOKEN)
       }
     )
   })
@@ -389,7 +396,9 @@ describe("failures from Notion", () => {
       expect(response.status).toBe(503)
       expect(response.body).toMatchObject({ ok: false, error: { code: "INTEGRATION_UNAVAILABLE" } })
       expect(response.text).not.toContain("NOTION_TOKEN")
-      expect(logLines).toEqual(["[actions] GET /api/actions failed: notion_credentials_missing"])
+      expect(logLines[0]).toMatch(
+        /^\[actions\] GET \/api\/actions failed: notion_credentials_missing: .+/
+      )
     })
   })
 
@@ -416,7 +425,9 @@ describe("failures from Notion", () => {
             message: "The action store is limiting requests. Try again later.",
           },
         })
-        expect(logLines).toEqual(["[actions] GET /api/actions failed: notion_rate_limited"])
+        expect(logLines[0]).toMatch(
+          /^\[actions\] GET \/api\/actions failed: notion_rate_limited: .+/
+        )
       }
     )
   })
@@ -448,7 +459,11 @@ describe("failures from Notion", () => {
         ok: false,
         error: { code: "INTERNAL_ERROR", message: "The server could not handle the request." },
       })
-      expect(logLines).toEqual(["[actions] GET /api/actions failed: TypeError"])
+      // An unexpected error logs its stack frames, so it can be debugged. The
+      // message line is left out, because a message could hold a secret.
+      expect(logLines[0]).toMatch(/^\[actions\] GET \/api\/actions failed: TypeError\n\s*at /)
+      expect(logLines[0]).not.toContain(TEST_TOKEN)
+      expect(logLines[0]).not.toContain("secret detail")
       const next = await call(baseUrl, "GET", "/api/actions")
       expect(next.status).toBe(200)
     } finally {

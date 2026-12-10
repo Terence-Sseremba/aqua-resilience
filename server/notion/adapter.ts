@@ -78,6 +78,17 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
     new Client({ auth: options.config.notionToken, ...options.clientOptions })
   const dataSourceId = options.config.dataSourceId
 
+  /** Reads one page and asks Notion for all five properties of an action. */
+  const readActionPage = (pageId: string): Promise<GetPageResponse> =>
+    callNotion(
+      () =>
+        client.pages.retrieve({
+          page_id: pageId,
+          filter_properties: [...ACTION_PROPERTY_NAMES],
+        }),
+      "getAction"
+    )
+
   return {
     async createAction(input: CreatePreparednessActionInput): Promise<PreparednessAction> {
       const normalized = normalizeCreateActionInput(input)
@@ -119,20 +130,16 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
 
     async getAction(id: string): Promise<PreparednessAction> {
       const pageId = normalizePageId(id)
-      const page = await callNotion(
-        () =>
-          client.pages.retrieve({
-            page_id: pageId,
-            filter_properties: [...ACTION_PROPERTY_NAMES],
-          }),
-        "getAction"
-      )
+      const page = await readActionPage(pageId)
       return actionFromPage(page, dataSourceId, pageId)
     },
 
     async updateAction(id: string, changes: UpdateActionChanges): Promise<PreparednessAction> {
       const pageId = normalizePageId(id)
       const status = normalizeStatus(changes.status)
+      // Read before writing: only a page that is an action of this data source,
+      // and is not in the trash, may be changed.
+      actionFromPage(await readActionPage(pageId), dataSourceId, pageId)
       const page = await callNotion(
         () =>
           client.pages.update({

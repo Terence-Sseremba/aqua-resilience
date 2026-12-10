@@ -147,9 +147,11 @@ A failure never carries `ok: true`, and a success never carries `ok: false`.
 updateAction(id: string, changes: { status: ActionStatus }): Promise<PreparednessAction>
 ```
 
-- `updateAction` updates only the `Status` property of the page, then checks the
-  returned page the way `getAction` does: a page in the trash, or outside the
-  configured data source, is reported as not found.
+- `updateAction` first reads the page and checks it the way `getAction` does:
+  a page that is missing, in the trash or outside the configured data source is
+  reported as not found and is not changed. It then updates only the `Status`
+  property, and checks the returned page the same way. This costs one extra
+  Notion call per status change.
 - A blank ID is invalid input. An unknown ID is `NotionActionNotFoundError`.
 - Every other Notion failure is translated by the existing error translation, with
   `updateAction` as the failing operation.

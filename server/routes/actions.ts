@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { NotionActionNotFoundError } from "../notion/errors"
+import { NotionActionNotFoundError, NotionAdapterError } from "../notion/errors"
 import type { NotionAdapter } from "../notion/adapter"
 import type { PreparednessAction } from "../notion/types"
 import { mapError, methodNotAllowed, RequestValidationError } from "./errors"
@@ -51,7 +51,9 @@ export async function routeActions(
   } catch (error) {
     const mapped = mapError(error)
     if (mapped.status >= 500 || mapped.status === 429) {
-      options.log(`[actions] ${request.method ?? "GET"} ${pathname} failed: ${mapped.logCode}`)
+      options.log(
+        `[actions] ${request.method ?? "GET"} ${pathname} failed: ${mapped.logCode}${describeError(error)}`
+      )
     }
     sendFailure(response, mapped)
   }
@@ -99,6 +101,22 @@ async function handleItem(
   if (!result.ok) throw new RequestValidationError(result.issues)
   const action = await adapter.updateAction(id, result.value)
   sendSuccess(response, 200, { action: toActionJson(action) })
+}
+
+/**
+ * Detail for the server log. An adapter error adds its message, which never
+ * holds the token. An unexpected error adds only its stack frames: its message
+ * is left out, because a message could hold a secret.
+ */
+function describeError(error: unknown): string {
+  if (error instanceof NotionAdapterError) return `: ${error.message}`
+  if (!(error instanceof Error) || error.stack === undefined) return ""
+  const frames = error.stack
+    .split("\n")
+    .slice(1)
+    .join("\n")
+    .trim()
+  return frames === "" ? "" : `\n${frames}`
 }
 
 /** Returns the action ID in the path, or null when it is not a Notion page ID. */

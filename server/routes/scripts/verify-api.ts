@@ -1,6 +1,6 @@
 import type { Server } from "node:http"
 import { pathToFileURL } from "node:url"
-import { Client } from "@notionhq/client"
+import { Client, type UpdatePageParameters } from "@notionhq/client"
 import { createNotionAdapter, loadNotionConfig, NotionAdapterError } from "../../notion/index"
 import { createApp } from "../app"
 
@@ -120,18 +120,41 @@ async function main(): Promise<void> {
       }
     }
   } finally {
-    // Archive the temporary action even when a step fails, so failed runs
-    // never leave "AQ-006 API live check" actions behind.
-    if (createdId !== undefined) {
-      await client.pages.update({ page_id: createdId, in_trash: true })
-      console.log("LIVE CHECK: archived the temporary action.")
-    }
-    await new Promise<void>(resolve => server.close(() => resolve()))
+    ok = (await cleanUp(server, client, createdId, console.error)) && ok
   }
 
   if (!ok) {
     process.exitCode = 1
   }
+}
+
+/**
+ * Archives the temporary action and closes the server, so the check always
+ * ends. The archive runs even when a step failed, so a failed run does not
+ * leave a "AQ-006 API live check" action behind. When the archive itself fails,
+ * the ID of the action left behind is reported and the result is false.
+ */
+export async function cleanUp(
+  server: Server,
+  client: { pages: { update(parameters: UpdatePageParameters): Promise<unknown> } },
+  createdId: string | undefined,
+  report: (line: string) => void
+): Promise<boolean> {
+  let ok = true
+  try {
+    if (createdId !== undefined) {
+      await client.pages.update({ page_id: createdId, in_trash: true })
+      console.log("LIVE CHECK: archived the temporary action.")
+    }
+  } catch (error) {
+    report(
+      `LIVE CHECK FAILED: the temporary action ${createdId} could not be archived. Remove it by hand. ${String(error)}`
+    )
+    ok = false
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+  return ok
 }
 
 /** Starts the server on a free port and returns the base URL to call it on. */
