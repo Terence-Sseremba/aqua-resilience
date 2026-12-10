@@ -92,8 +92,22 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
     },
 
     async listActions(listOptions: ListActionsOptions | undefined): Promise<ActionPage> {
-      void listOptions
-      throw new Error("Not implemented yet")
+      const pageSize = normalizePageSize(listOptions?.pageSize)
+      const startCursor = normalizeStartCursor(listOptions?.startCursor)
+      const response = await callNotion(
+        () =>
+          client.dataSources.query({
+            data_source_id: dataSourceId,
+            page_size: pageSize,
+            start_cursor: startCursor,
+            sorts: [{ timestamp: "created_time", direction: "descending" }],
+            filter_properties: [...ACTION_PROPERTY_NAMES],
+            result_type: "page",
+          }),
+        "listActions"
+      )
+      const actions = response.results.filter(isFullPageObject).map(fromPageObject)
+      return { actions, nextCursor: response.has_more ? response.next_cursor : null }
     },
 
     async getAction(id: string): Promise<PreparednessAction> {
