@@ -3,11 +3,11 @@ import {
   APIErrorCode,
   type QueryDataSourceResponse,
 } from "@notionhq/client"
-import { createNotionAdapter } from "./adapter"
-import { NotionInvalidInputError, NotionPermissionError } from "./errors"
-import { ACTION_PROPERTY_NAMES } from "./mapping"
-import { makeFakeClient, makeNotionPage, notionApiError } from "./test-support"
-import type { NotionConfig } from "./types"
+import { createNotionAdapter } from "./adapter.js"
+import { NotionInvalidInputError, NotionPermissionError } from "./errors.js"
+import { ACTION_PROPERTY_NAMES } from "./mapping.js"
+import { makeFakeClient, makeNotionPage, notionApiError } from "./test-support.js"
+import type { NotionConfig } from "./types.js"
 
 const config: NotionConfig = {
   notionToken: "test-token",
@@ -56,7 +56,7 @@ describe("listActions", () => {
     expect(await adapter.listActions()).toMatchObject({ actions: [], nextCursor: null })
   })
 
-  it("sends the sort order, all five property names, the page size and the cursor", async () => {
+  it("sends the sort order, all six property names, the page size and the cursor", async () => {
     const client = makeFakeClient({
       query: async () => pageOrDataSourceList([], { has_more: false, next_cursor: null }),
     })

@@ -8,7 +8,7 @@ import {
   NotionPermissionError,
   NotionRateLimitError,
   NotionRequestError,
-} from "./errors"
+} from "./errors.js"
 
 describe("Notion adapter errors", () => {
   it("gives every error a stable code", () => {

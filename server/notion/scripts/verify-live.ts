@@ -1,21 +1,25 @@
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { Client } from "@notionhq/client"
-import { createNotionAdapter, loadNotionConfig, NotionAdapterError } from "../index"
-import type { PreparednessAction } from "../types"
+import { createNotionAdapter, loadNotionConfig, NotionAdapterError } from "../index.js"
+import type { PersistedPreparednessAction } from "../types.js"
 
 /**
  * True when every field of the action survived the round trip through
  * Notion. The title alone is not enough: Notion always returns it, so a
  * response stripped to the title would otherwise look like a match.
  */
-export function sameAction(left: PreparednessAction, right: PreparednessAction): boolean {
+export function sameAction(
+  left: PersistedPreparednessAction,
+  right: PersistedPreparednessAction
+): boolean {
   return (
     left.id === right.id &&
     left.title === right.title &&
     left.description === right.description &&
     left.priority === right.priority &&
     left.status === right.status &&
-    left.communityScenario === right.communityScenario
+    left.community === right.community &&
+    left.scenario === right.scenario
   )
 }
 
@@ -27,7 +31,8 @@ export function sameAction(left: PreparednessAction, right: PreparednessAction):
  */
 async function main(): Promise<void> {
   try {
-    process.loadEnvFile()
+    // The foundation keeps server-side configuration in server/.env.
+    process.loadEnvFile(fileURLToPath(new URL("../../.env", import.meta.url)))
   } catch {
     // No .env file; the values may still be in the real environment.
   }
@@ -44,7 +49,8 @@ async function main(): Promise<void> {
       "Temporary action created by the live verification check. It is archived at the end.",
     priority: "High",
     status: "Not started",
-    communityScenario: "Live check",
+    community: "Live check",
+    scenario: "Verification",
   })
   console.log(
     `LIVE CHECK: created action ${created.id} "${created.title}" priority=${created.priority} status=${created.status}`

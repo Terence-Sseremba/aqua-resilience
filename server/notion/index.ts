@@ -1,9 +1,9 @@
-export * from "./types"
-export * from "./errors"
-export { loadNotionConfig } from "./config"
-export { createNotionAdapter } from "./adapter"
+export * from "./types.js"
+export * from "./errors.js"
+export { loadNotionConfig } from "./config.js"
+export { createNotionAdapter } from "./adapter.js"
 export type {
   CreateNotionAdapterOptions,
   NotionAdapter,
   NotionClientLike,
-} from "./adapter"
+} from "./adapter.js"

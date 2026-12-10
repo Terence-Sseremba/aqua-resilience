@@ -20,7 +20,7 @@ import {
   NotionPermissionError,
   NotionRateLimitError,
   NotionRequestError,
-} from "./errors"
+} from "./errors.js"
 import {
   ACTION_PROPERTY_NAMES,
   fromPageObject,
@@ -28,14 +28,14 @@ import {
   normalizeCreateActionInput,
   sameNotionId,
   toPageProperties,
-} from "./mapping"
+} from "./mapping.js"
 import type {
   ActionPage,
-  CreatePreparednessActionInput,
+  CreateActionRequest,
   ListActionsOptions,
   NotionConfig,
-  PreparednessAction,
-} from "./types"
+  PersistedPreparednessAction,
+} from "./types.js"
 
 /** The part of the Notion client the adapter uses. Tests inject a fake. */
 export interface NotionClientLike {
@@ -50,9 +50,9 @@ export interface NotionClientLike {
 
 /** The adapter: create and read preparedness actions in Notion. */
 export interface NotionAdapter {
-  createAction(input: CreatePreparednessActionInput): Promise<PreparednessAction>
+  createAction(input: CreateActionRequest): Promise<PersistedPreparednessAction>
   listActions(options?: ListActionsOptions): Promise<ActionPage>
-  getAction(id: string): Promise<PreparednessAction>
+  getAction(id: string): Promise<PersistedPreparednessAction>
 }
 
 export interface CreateNotionAdapterOptions {
@@ -72,7 +72,7 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
   const dataSourceId = options.config.dataSourceId
 
   return {
-    async createAction(input: CreatePreparednessActionInput): Promise<PreparednessAction> {
+    async createAction(input: CreateActionRequest): Promise<PersistedPreparednessAction> {
       const normalized = normalizeCreateActionInput(input)
       const page = await callNotion(
         () =>
@@ -110,7 +110,7 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
       return { actions, nextCursor: response.has_more ? response.next_cursor : null }
     },
 
-    async getAction(id: string): Promise<PreparednessAction> {
+    async getAction(id: string): Promise<PersistedPreparednessAction> {
       const pageId = normalizePageId(id)
       const page = await callNotion(
         () =>
@@ -229,7 +229,7 @@ function translateNotionError(
             ? " If the data source's property names differ from the setup guide, align them; see server/notion/README.md."
             : ""
         return new NotionRequestError(
-          `Notion returned an unexpected error: ${error.message}.${hint}`,
+          `Notion returned an unexpected error.${hint}`,
           { cause: error, notionCode: error.code }
         )
       }

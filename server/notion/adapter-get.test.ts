@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest"
 import { APIErrorCode, RequestTimeoutError } from "@notionhq/client"
-import { createNotionAdapter } from "./adapter"
+import { createNotionAdapter } from "./adapter.js"
 import {
   NotionActionNotFoundError,
   NotionInvalidInputError,
   NotionNetworkError,
   NotionRequestError,
-} from "./errors"
-import { ACTION_PROPERTY_NAMES } from "./mapping"
-import { makeFakeClient, makeNotionPage, notionApiError } from "./test-support"
-import type { NotionConfig } from "./types"
+} from "./errors.js"
+import { ACTION_PROPERTY_NAMES } from "./mapping.js"
+import { makeFakeClient, makeNotionPage, notionApiError } from "./test-support.js"
+import type { NotionConfig } from "./types.js"
 
 const config: NotionConfig = {
   notionToken: "test-token",
@@ -17,7 +17,7 @@ const config: NotionConfig = {
 }
 
 describe("getAction", () => {
-  it("returns the mapped action and asks for all five properties", async () => {
+  it("returns the mapped action and asks for all six properties", async () => {
     const client = makeFakeClient({
       retrieve: async () =>
         makeNotionPage({

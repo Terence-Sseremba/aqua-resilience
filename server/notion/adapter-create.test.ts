@@ -1,20 +1,27 @@
 import { describe, expect, it } from "vitest"
 import { APIErrorCode, RequestTimeoutError } from "@notionhq/client"
-import { createNotionAdapter } from "./adapter"
+import { createNotionAdapter } from "./adapter.js"
 import {
   NotionInvalidInputError,
   NotionNetworkError,
   NotionPermissionError,
   NotionRateLimitError,
   NotionRequestError,
-} from "./errors"
-import { ACTION_PROPERTY_NAMES } from "./mapping"
-import { makeFakeClient, makeNotionPage, notionApiError } from "./test-support"
-import type { NotionConfig } from "./types"
+} from "./errors.js"
+import { ACTION_PROPERTY_NAMES } from "./mapping.js"
+import { makeFakeClient, makeNotionPage, notionApiError } from "./test-support.js"
+import type { CreateActionRequest, NotionConfig } from "./types.js"
 
 const config: NotionConfig = {
   notionToken: "test-token",
   dataSourceId: "11111111-1111-1111-1111-111111111111",
+}
+
+const baseInput: CreateActionRequest = {
+  title: "Buy filters",
+  description: "",
+  priority: "Medium",
+  status: "Not started",
 }
 
 describe("createAction", () => {
@@ -26,7 +33,8 @@ describe("createAction", () => {
           description: "Before the dry season",
           priority: "High",
           status: "In progress",
-          communityScenario: "Bwaise",
+          community: "Bwaise",
+          scenario: "Dry season",
         }),
     })
     const adapter = createNotionAdapter({ config, client })
@@ -36,7 +44,8 @@ describe("createAction", () => {
       description: "Before the dry season",
       priority: "High",
       status: "In progress",
-      communityScenario: "Bwaise",
+      community: "Bwaise",
+      scenario: "Dry season",
     })
 
     expect(action).toEqual({
@@ -45,16 +54,17 @@ describe("createAction", () => {
       description: "Before the dry season",
       priority: "High",
       status: "In progress",
-      communityScenario: "Bwaise",
+      community: "Bwaise",
+      scenario: "Dry season",
     })
     expect(client.createCalls).toHaveLength(1)
   })
 
-  it("sends the data source as the parent, all five properties, and filter_properties", async () => {
+  it("sends the data source as the parent, all six properties, and filter_properties", async () => {
     const client = makeFakeClient({ create: async () => makeNotionPage({}) })
     const adapter = createNotionAdapter({ config, client })
 
-    await adapter.createAction({ title: "Buy filters" })
+    await adapter.createAction(baseInput)
 
     const call = client.createCalls[0]
     if (call === undefined) {
@@ -72,13 +82,29 @@ describe("createAction", () => {
     })
   })
 
+  it("applies the defaults to unvalidated parsed JSON", async () => {
+    const client = makeFakeClient({ create: async () => makeNotionPage({}) })
+    const adapter = createNotionAdapter({ config, client })
+
+    // A route may pass parsed JSON straight through; runtime validation keeps
+    // the old title-only shorthand working even though the contract is fuller.
+    await adapter.createAction({ title: "Buy filters" } as CreateActionRequest)
+
+    const properties = client.createCalls[0]?.properties
+    expect(properties?.Description).toEqual({ type: "rich_text", rich_text: [] })
+    expect(properties?.Priority).toEqual({ type: "select", select: { name: "Medium" } })
+    expect(properties?.Status).toEqual({ type: "select", select: { name: "Not started" } })
+    expect(properties?.Community).toEqual({ type: "rich_text", rich_text: [] })
+    expect(properties?.Scenario).toEqual({ type: "rich_text", rich_text: [] })
+  })
+
   it("rejects invalid input before contacting Notion", async () => {
     const client = makeFakeClient({ create: async () => makeNotionPage({}) })
     const adapter = createNotionAdapter({ config, client })
 
-    await expect(adapter.createAction({ title: "   " })).rejects.toBeInstanceOf(
-      NotionInvalidInputError
-    )
+    await expect(
+      adapter.createAction({ ...baseInput, title: "   " })
+    ).rejects.toBeInstanceOf(NotionInvalidInputError)
     expect(client.createCalls).toHaveLength(0)
   })
 
@@ -88,7 +114,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    await expect(adapter.createAction({ title: "Buy filters" })).rejects.toBeInstanceOf(
+    await expect(adapter.createAction(baseInput)).rejects.toBeInstanceOf(
       NotionRequestError
     )
   })
@@ -101,7 +127,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    await expect(adapter.createAction({ title: "Buy filters" })).rejects.toBeInstanceOf(
+    await expect(adapter.createAction(baseInput)).rejects.toBeInstanceOf(
       NotionPermissionError
     )
   })
@@ -114,7 +140,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    await expect(adapter.createAction({ title: "Buy filters" })).rejects.toBeInstanceOf(
+    await expect(adapter.createAction(baseInput)).rejects.toBeInstanceOf(
       NotionPermissionError
     )
   })
@@ -127,7 +153,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    const promise = adapter.createAction({ title: "Buy filters" })
+    const promise = adapter.createAction(baseInput)
     await expect(promise).rejects.toBeInstanceOf(NotionPermissionError)
     await expect(promise).rejects.toThrow(/data source/i)
   })
@@ -144,7 +170,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    const promise = adapter.createAction({ title: "Buy filters" })
+    const promise = adapter.createAction(baseInput)
     await expect(promise).rejects.toBeInstanceOf(NotionRateLimitError)
     await expect(promise).rejects.toMatchObject({ retryAfterSeconds: 17 })
   })
@@ -161,7 +187,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    const promise = adapter.createAction({ title: "Buy filters" })
+    const promise = adapter.createAction(baseInput)
     await expect(promise).rejects.toBeInstanceOf(NotionRateLimitError)
     await expect(promise).rejects.toMatchObject({ retryAfterSeconds: 23 })
   })
@@ -178,9 +204,27 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    const promise = adapter.createAction({ title: "Buy filters" })
+    const promise = adapter.createAction(baseInput)
     await expect(promise).rejects.toBeInstanceOf(NotionRequestError)
     await expect(promise).rejects.toThrow(/README/)
+  })
+
+  it("does not put Notion's raw message in the public error", async () => {
+    const client = makeFakeClient({
+      create: async () => {
+        throw notionApiError({
+          code: APIErrorCode.ValidationError,
+          status: 400,
+          message: "Failed to find property with name or id: Priority",
+        })
+      },
+    })
+    const adapter = createNotionAdapter({ config, client })
+
+    const error = await adapter.createAction(baseInput).catch(caught => caught)
+    expect(error).toBeInstanceOf(NotionRequestError)
+    expect((error as Error).message).not.toContain("Failed to find property")
+    expect((error as NotionRequestError).cause).toBeInstanceOf(Error)
   })
 
   it("never includes the token in an error message", async () => {
@@ -195,9 +239,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    const error = await adapter.createAction({ title: "Buy filters" }).catch(
-      caught => caught
-    )
+    const error = await adapter.createAction(baseInput).catch(caught => caught)
     expect(error).toBeInstanceOf(NotionRequestError)
     expect((error as Error).message).not.toContain(config.notionToken)
   })
@@ -210,7 +252,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    await expect(adapter.createAction({ title: "Buy filters" })).rejects.toBeInstanceOf(
+    await expect(adapter.createAction(baseInput)).rejects.toBeInstanceOf(
       NotionNetworkError
     )
   })
@@ -223,7 +265,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    await expect(adapter.createAction({ title: "Buy filters" })).rejects.toBeInstanceOf(
+    await expect(adapter.createAction(baseInput)).rejects.toBeInstanceOf(
       NotionNetworkError
     )
   })
@@ -240,9 +282,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    const error = await adapter.createAction({ title: "Buy filters" }).catch(
-      caught => caught
-    )
+    const error = await adapter.createAction(baseInput).catch(caught => caught)
     expect(error).toBeInstanceOf(NotionRequestError)
     expect((error as Error).message).not.toContain("property names")
     expect((error as NotionRequestError).notionCode).toBe("conflict_error")
@@ -260,9 +300,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    const error = await adapter.createAction({ title: "Buy filters" }).catch(
-      caught => caught
-    )
+    const error = await adapter.createAction(baseInput).catch(caught => caught)
     expect(error).toBeInstanceOf(NotionRequestError)
     expect((error as NotionRequestError).notionCode).toBe("validation_error")
   })
@@ -276,7 +314,7 @@ describe("createAction", () => {
     })
     const adapter = createNotionAdapter({ config, client })
 
-    const promise = adapter.createAction({ title: "Buy filters" })
+    const promise = adapter.createAction(baseInput)
     await expect(promise).rejects.toBeInstanceOf(NotionNetworkError)
     await expect(promise).rejects.toMatchObject({ cause: failure })
   })

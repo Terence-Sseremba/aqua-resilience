@@ -15,8 +15,8 @@ export type NotionAdapterErrorCode =
   | "notion_request_failed"
 
 export interface NotionAdapterErrorOptions {
-  field?: string
-  retryAfterSeconds?: number
+  field?: string | undefined
+  retryAfterSeconds?: number | undefined
   cause?: unknown
 }
 
@@ -59,7 +59,7 @@ export class NotionPermissionError extends NotionAdapterError {
 export class NotionRateLimitError extends NotionAdapterError {
   constructor(
     message: string,
-    options: { retryAfterSeconds?: number; cause?: unknown } = {}
+    options: { retryAfterSeconds?: number | undefined; cause?: unknown } = {}
   ) {
     super("notion_rate_limited", message, options)
   }
@@ -83,7 +83,7 @@ export class NotionRequestError extends NotionAdapterError {
 
   constructor(
     message: string,
-    options: { cause?: unknown; notionCode?: string } = {}
+    options: { cause?: unknown; notionCode?: string | undefined } = {}
   ) {
     super("notion_request_failed", message, options)
     this.notionCode = options.notionCode
