@@ -20,6 +20,7 @@ export function makeNotionPage(args: {
   status?: string | null
   communityScenario?: string | null
   dataSourceId?: string
+  inTrash?: boolean
 }): PageObjectResponse {
   const text = (content: string) => ({
     type: "text" as const,
@@ -46,9 +47,9 @@ export function makeNotionPage(args: {
     id: args.id ?? "22222222-2222-2222-2222-222222222222",
     created_time: "2026-12-10T18:00:00.000Z",
     last_edited_time: "2026-12-10T18:00:00.000Z",
-    in_trash: false,
-    archived: false,
-    is_archived: false,
+    in_trash: args.inTrash ?? false,
+    archived: args.inTrash ?? false,
+    is_archived: args.inTrash ?? false,
     is_locked: false,
     url: "https://www.notion.so/222222222222",
     public_url: null,

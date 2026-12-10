@@ -27,10 +27,11 @@ a browser.
    The property names must match exactly, including "Community/Scenario".
 3. Open the database, click the ••• menu, choose Connections, and add the
    integration from step 1.
-4. Copy the database link. It looks like
-   `https://www.notion.so/Workspace/1234567890abcdef1234567890abcdef?v=...`
-   The long code before `?v=` is the data source ID; that is
-   `NOTION_DATA_SOURCE_ID`.
+4. Get the data source ID: open the database's ••• menu and use
+   "Manage data sources", then "Copy data source ID". The long code in the
+   database link is the database ID, not the data source ID. You can also
+   get it from the API: a retrieve-database call lists it under
+   `data_sources[].id`. That value is `NOTION_DATA_SOURCE_ID`.
 5. In the repository root, create a file named `.env` (git ignores it) with:
 
    ```

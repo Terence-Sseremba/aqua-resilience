@@ -126,6 +126,9 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
       if (!isFullPageObject(page)) {
         throw notFound
       }
+      if (page.in_trash || page.is_archived) {
+        throw notFound
+      }
       if (
         page.parent.type !== "data_source_id" ||
         !sameNotionId(page.parent.data_source_id, dataSourceId)
@@ -202,6 +205,11 @@ function translateNotionError(
           "Notion rate limited the request even after its automatic retries. Wait and try again.",
           { retryAfterSeconds: readRetryAfterSeconds(error.headers), cause: error }
         )
+      case APIErrorCode.GatewayTimeout:
+        return new NotionNetworkError(
+          "Notion's API timed out the request. Check the connection and try again.",
+          { cause: error }
+        )
       case APIErrorCode.ObjectNotFound:
         if (context === "getAction") {
           return new NotionActionNotFoundError(
@@ -213,17 +221,24 @@ function translateNotionError(
           "The data source was not found. Check NOTION_DATA_SOURCE_ID and connect the integration to the Preparedness Actions data source.",
           { cause: error }
         )
-      default:
+      default: {
+        // A schema problem is only a plausible cause of a validation error on
+        // the calls that send the property schema; hint at the guide there.
+        const hint =
+          error.code === APIErrorCode.ValidationError && context !== "getAction"
+            ? " If the data source's property names differ from the setup guide, align them; see server/notion/README.md."
+            : ""
         return new NotionRequestError(
-          `Notion returned an unexpected error: ${error.message}. If the data source's property names differ from the setup guide, align them; see server/notion/README.md.`,
-          { cause: error }
+          `Notion returned an unexpected error: ${error.message}.${hint}`,
+          { cause: error, notionCode: error.code }
         )
+      }
     }
   }
   if (isHTTPResponseError(error)) {
     return new NotionRequestError(
       `Notion returned an unexpected response (status ${error.status}).`,
-      { cause: error }
+      { cause: error, notionCode: error.code }
     )
   }
   return new NotionNetworkError(

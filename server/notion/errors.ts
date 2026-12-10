@@ -78,7 +78,14 @@ export class NotionActionNotFoundError extends NotionAdapterError {
 }
 
 export class NotionRequestError extends NotionAdapterError {
-  constructor(message: string, options: { cause?: unknown } = {}) {
+  /** Notion's own error code, such as "validation_error" or "conflict_error". */
+  readonly notionCode: string | undefined
+
+  constructor(
+    message: string,
+    options: { cause?: unknown; notionCode?: string } = {}
+  ) {
     super("notion_request_failed", message, options)
+    this.notionCode = options.notionCode
   }
 }

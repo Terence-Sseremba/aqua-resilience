@@ -1,5 +1,23 @@
+import { pathToFileURL } from "node:url"
 import { Client } from "@notionhq/client"
 import { createNotionAdapter, loadNotionConfig, NotionAdapterError } from "../index"
+import type { PreparednessAction } from "../types"
+
+/**
+ * True when every field of the action survived the round trip through
+ * Notion. The title alone is not enough: Notion always returns it, so a
+ * response stripped to the title would otherwise look like a match.
+ */
+export function sameAction(left: PreparednessAction, right: PreparednessAction): boolean {
+  return (
+    left.id === right.id &&
+    left.title === right.title &&
+    left.description === right.description &&
+    left.priority === right.priority &&
+    left.status === right.status &&
+    left.communityScenario === right.communityScenario
+  )
+}
 
 /**
  * Live check for the Notion integration. Creates a real preparedness action,
@@ -32,31 +50,56 @@ async function main(): Promise<void> {
     `LIVE CHECK: created action ${created.id} "${created.title}" priority=${created.priority} status=${created.status}`
   )
 
-  const fetched = await adapter.getAction(created.id)
-  const readBackMatches = fetched.id === created.id && fetched.title === title
-  console.log(`LIVE CHECK: read the action back by ID: ${readBackMatches ? "match" : "MISMATCH"}`)
+  let ok = true
+  try {
+    const fetched = await adapter.getAction(created.id)
+    const readBackMatches = sameAction(created, fetched)
+    console.log(
+      `LIVE CHECK: read the action back by ID, all fields matching: ${
+        readBackMatches ? "match" : "MISMATCH"
+      }`
+    )
+    if (!readBackMatches) {
+      console.error(
+        `LIVE CHECK FAILED: fetched ${JSON.stringify(fetched)} but created ${JSON.stringify(created)}`
+      )
+      ok = false
+    }
 
-  const page = await adapter.listActions({ pageSize: 100 })
-  const foundInList = page.actions.some(action => action.id === created.id)
-  console.log(
-    `LIVE CHECK: found the action in the list (${page.actions.length} actions on the first page): ${
-      foundInList ? "yes" : "no"
-    }`
-  )
+    const page = await adapter.listActions({ pageSize: 100 })
+    const listed = page.actions.find(action => action.id === created.id)
+    const listedMatches = listed !== undefined && sameAction(created, listed)
+    console.log(
+      `LIVE CHECK: found the action in the list (${page.actions.length} actions on the first page), all fields matching: ${
+        listedMatches ? "yes" : "no"
+      }`
+    )
+    if (!listedMatches) {
+      ok = false
+    }
+  } finally {
+    // Archive the temporary action even when a later step fails, so failed
+    // runs never leave "AQ-005 live check" actions behind.
+    await client.pages.update({ page_id: created.id, in_trash: true })
+    console.log("LIVE CHECK: archived the temporary action.")
+  }
 
-  await client.pages.update({ page_id: created.id, in_trash: true })
-  console.log("LIVE CHECK: archived the temporary action.")
-
-  if (!readBackMatches || !foundInList) {
+  if (!ok) {
     process.exitCode = 1
   }
 }
 
-main().catch(error => {
-  if (error instanceof NotionAdapterError) {
-    console.error(`LIVE CHECK FAILED: ${error.name} (${error.code}): ${error.message}`)
-  } else {
-    console.error(`LIVE CHECK FAILED: ${String(error)}`)
-  }
-  process.exitCode = 1
-})
+const isRunAsMain =
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+
+if (isRunAsMain) {
+  main().catch(error => {
+    if (error instanceof NotionAdapterError) {
+      console.error(`LIVE CHECK FAILED: ${error.name} (${error.code}): ${error.message}`)
+    } else {
+      console.error(`LIVE CHECK FAILED: ${String(error)}`)
+    }
+    process.exitCode = 1
+  })
+}

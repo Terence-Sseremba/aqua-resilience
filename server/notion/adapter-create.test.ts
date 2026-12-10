@@ -215,6 +215,58 @@ describe("createAction", () => {
     )
   })
 
+  it("translates a gateway timeout into a network error", async () => {
+    const client = makeFakeClient({
+      create: async () => {
+        throw notionApiError({ code: APIErrorCode.GatewayTimeout, status: 504 })
+      },
+    })
+    const adapter = createNotionAdapter({ config, client })
+
+    await expect(adapter.createAction({ title: "Buy filters" })).rejects.toBeInstanceOf(
+      NotionNetworkError
+    )
+  })
+
+  it("does not blame property names for errors that are not validation errors", async () => {
+    const client = makeFakeClient({
+      create: async () => {
+        throw notionApiError({
+          code: APIErrorCode.ConflictError,
+          status: 409,
+          message: "Conflict occurred. Save the page again.",
+        })
+      },
+    })
+    const adapter = createNotionAdapter({ config, client })
+
+    const error = await adapter.createAction({ title: "Buy filters" }).catch(
+      caught => caught
+    )
+    expect(error).toBeInstanceOf(NotionRequestError)
+    expect((error as Error).message).not.toContain("property names")
+    expect((error as NotionRequestError).notionCode).toBe("conflict_error")
+  })
+
+  it("carries Notion's own code on a request error", async () => {
+    const client = makeFakeClient({
+      create: async () => {
+        throw notionApiError({
+          code: APIErrorCode.ValidationError,
+          status: 400,
+          message: "Failed to find property with name or id: Priority",
+        })
+      },
+    })
+    const adapter = createNotionAdapter({ config, client })
+
+    const error = await adapter.createAction({ title: "Buy filters" }).catch(
+      caught => caught
+    )
+    expect(error).toBeInstanceOf(NotionRequestError)
+    expect((error as NotionRequestError).notionCode).toBe("validation_error")
+  })
+
   it("translates a connection failure into a network error and keeps the cause", async () => {
     const failure = new TypeError("fetch failed")
     const client = makeFakeClient({
