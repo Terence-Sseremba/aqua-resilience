@@ -37,6 +37,11 @@ export interface NormalizedCreateActionInput {
   communityScenario: string | null
 }
 
+/** The change PATCH makes to an action: only the status can change. */
+export interface UpdateActionChanges {
+  status: ActionStatus
+}
+
 /** Server-side Notion settings. */
 export interface NotionConfig {
   notionToken: string

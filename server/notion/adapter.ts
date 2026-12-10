@@ -11,6 +11,8 @@ import {
   type GetPageResponse,
   type QueryDataSourceParameters,
   type QueryDataSourceResponse,
+  type UpdatePageParameters,
+  type UpdatePageResponse,
 } from "@notionhq/client"
 import {
   NotionActionNotFoundError,
@@ -26,8 +28,10 @@ import {
   fromPageObject,
   isFullPageObject,
   normalizeCreateActionInput,
+  normalizeStatus,
   sameNotionId,
   toPageProperties,
+  toStatusProperties,
 } from "./mapping"
 import type {
   ActionPage,
@@ -35,6 +39,7 @@ import type {
   ListActionsOptions,
   NotionConfig,
   PreparednessAction,
+  UpdateActionChanges,
 } from "./types"
 
 /** The part of the Notion client the adapter uses. Tests inject a fake. */
@@ -42,6 +47,7 @@ export interface NotionClientLike {
   pages: {
     create(parameters: CreatePageParameters): Promise<CreatePageResponse>
     retrieve(parameters: GetPageParameters): Promise<GetPageResponse>
+    update(parameters: UpdatePageParameters): Promise<UpdatePageResponse>
   }
   dataSources: {
     query(parameters: QueryDataSourceParameters): Promise<QueryDataSourceResponse>
@@ -53,6 +59,7 @@ export interface NotionAdapter {
   createAction(input: CreatePreparednessActionInput): Promise<PreparednessAction>
   listActions(options?: ListActionsOptions): Promise<ActionPage>
   getAction(id: string): Promise<PreparednessAction>
+  updateAction(id: string, changes: UpdateActionChanges): Promise<PreparednessAction>
 }
 
 export interface CreateNotionAdapterOptions {
@@ -120,24 +127,54 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
           }),
         "getAction"
       )
-      const notFound = new NotionActionNotFoundError(
-        `No preparedness action with ID ${pageId} was found in the data source.`
+      return actionFromPage(page, dataSourceId, pageId)
+    },
+
+    async updateAction(id: string, changes: UpdateActionChanges): Promise<PreparednessAction> {
+      const pageId = normalizePageId(id)
+      const status = normalizeStatus(changes.status)
+      const page = await callNotion(
+        () =>
+          client.pages.update({
+            page_id: pageId,
+            properties: toStatusProperties(status),
+            filter_properties: [...ACTION_PROPERTY_NAMES],
+          }),
+        "updateAction"
       )
-      if (!isFullPageObject(page)) {
-        throw notFound
-      }
-      if (page.in_trash || page.is_archived) {
-        throw notFound
-      }
-      if (
-        page.parent.type !== "data_source_id" ||
-        !sameNotionId(page.parent.data_source_id, dataSourceId)
-      ) {
-        throw notFound
-      }
-      return fromPageObject(page)
+      return actionFromPage(page, dataSourceId, pageId)
     },
   }
+}
+
+/**
+ * Reads a page returned by Notion as an action of the data source. A page
+ * that is missing, in the trash or outside the data source is not found.
+ */
+function actionFromPage(
+  page: GetPageResponse | UpdatePageResponse,
+  dataSourceId: string,
+  pageId: string
+): PreparednessAction {
+  if (!isFullPageObject(page)) {
+    throw notFound(pageId)
+  }
+  if (page.in_trash || page.is_archived) {
+    throw notFound(pageId)
+  }
+  if (
+    page.parent.type !== "data_source_id" ||
+    !sameNotionId(page.parent.data_source_id, dataSourceId)
+  ) {
+    throw notFound(pageId)
+  }
+  return fromPageObject(page)
+}
+
+function notFound(pageId: string): NotionActionNotFoundError {
+  return new NotionActionNotFoundError(
+    `No preparedness action with ID ${pageId} was found in the data source.`
+  )
 }
 
 function normalizePageSize(pageSize: number | undefined): number {
@@ -165,7 +202,7 @@ function normalizePageId(id: string): string {
   return trimmed
 }
 
-type AdapterOperation = "createAction" | "listActions" | "getAction"
+type AdapterOperation = "createAction" | "listActions" | "getAction" | "updateAction"
 
 async function callNotion<T>(
   operation: () => Promise<T>,
@@ -211,7 +248,7 @@ function translateNotionError(
           { cause: error }
         )
       case APIErrorCode.ObjectNotFound:
-        if (context === "getAction") {
+        if (context === "getAction" || context === "updateAction") {
           return new NotionActionNotFoundError(
             "No preparedness action with that ID was found, or the integration cannot see it.",
             { cause: error }
