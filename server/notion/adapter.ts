@@ -111,8 +111,28 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
     },
 
     async getAction(id: string): Promise<PreparednessAction> {
-      void id
-      throw new Error("Not implemented yet")
+      const pageId = normalizePageId(id)
+      const page = await callNotion(
+        () =>
+          client.pages.retrieve({
+            page_id: pageId,
+            filter_properties: [...ACTION_PROPERTY_NAMES],
+          }),
+        "getAction"
+      )
+      const notFound = new NotionActionNotFoundError(
+        `No preparedness action with ID ${pageId} was found in the data source.`
+      )
+      if (!isFullPageObject(page)) {
+        throw notFound
+      }
+      if (
+        page.parent.type !== "data_source_id" ||
+        !sameNotionId(page.parent.data_source_id, dataSourceId)
+      ) {
+        throw notFound
+      }
+      return fromPageObject(page)
     },
   }
 }
