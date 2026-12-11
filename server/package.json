@@ -8,7 +8,11 @@
     "dev": "tsx watch src/index.ts",
     "typecheck": "tsc --noEmit --project tsconfig.check.json",
     "build": "tsc",
-    "start": "node dist/src/index.js"
+    "start": "node dist/src/index.js",
+    "verify:notion": "tsx notion/scripts/verify-live.ts"
   },
-  "dependencies": { "@aquaresilience/shared": "0.1.0" }
+  "dependencies": {
+    "@aquaresilience/shared": "0.1.0",
+    "@notionhq/client": "5.35.0"
+  }
 }
