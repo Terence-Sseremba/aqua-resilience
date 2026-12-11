@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>AquaResilience</title>
+  <rect width="256" height="256" rx="56" fill="#041018"/>
+  <defs>
+    <clipPath id="drop">
+      <path d="M128 22C128 22 46 118 46 166a82 82 0 0 0 164 0C210 118 128 22 128 22Z"/>
+    </clipPath>
+  </defs>
+  <path fill="#1F6F68" d="M128 22C128 22 46 118 46 166a82 82 0 0 0 164 0C210 118 128 22 128 22Z"/>
+  <g clip-path="url(#drop)" fill="none" stroke="#A5EBE0" stroke-width="16">
+    <path d="M30 154c22-18 44-18 66 0s44 18 66 0 44-18 66 0"/>
+    <path d="M30 198c22-18 44-18 66 0s44 18 66 0 44-18 66 0"/>
+  </g>
+</svg>
