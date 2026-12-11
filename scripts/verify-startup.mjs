@@ -43,7 +43,7 @@ async function check(script, url, expected, transformPath) {
       }
       if (transformPath) {
         const transformed = await fetch(new URL(transformPath, url));
-        if (transformed.status !== 200 || !(await transformed.text()).includes("Community water preparedness")) {
+        if (transformed.status !== 200 || !(await transformed.text()).includes("AssessmentApp")) {
           throw new Error("Frontend TSX transformation failed");
         }
       }

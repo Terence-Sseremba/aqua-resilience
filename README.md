@@ -64,7 +64,7 @@ The compiled backend uses Node directly. Both development servers bind to loopba
 
 | Location | Purpose / ownership |
 | --- | --- |
-| `frontend/` | React + TypeScript + Vite shell; AQ-003 forms and AQ-004 dashboard features follow |
+| `frontend/` | React + TypeScript + Vite (Tailwind CSS) app: AQ-003 water inventory and AQ-004 readiness dashboard, calculated by the shared AQ-002 engine |
 | `server/src/` | AQ-001 startup, health endpoint, tests and import verification |
 | `server/notion/` | Reserved for AQ-005 per issue #1; no adapter is created here |
 | `server/routes/` | Reserved for AQ-006 per issue #2; no action routes are created here |
