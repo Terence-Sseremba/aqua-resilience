@@ -98,7 +98,7 @@ The exact public declarations live in `shared/src/assessment.ts`, `actions.ts`, 
 
 ### Assessment rules for AQ-002
 
-These rules are contracts, not an implemented calculation engine or runtime validator:
+These rules are implemented by `assessReadiness` (pure calculation) and `validateAssessmentInput` (runtime parsing of untrusted data, reporting `ValidationIssue`s) in `shared/src/readiness.ts`:
 
 - Population is a nonnegative safe integer; planning days is a positive safe integer.
 - Per-person daily usage and every usable-litres value must be finite and nonnegative.
