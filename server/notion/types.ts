@@ -1,6 +1,11 @@
-import type { PreparednessAction, PersistedPreparednessAction } from "@aquaresilience/shared"
+import type {
+  ActionPatchFields,
+  PreparednessAction,
+  PersistedPreparednessAction,
+} from "@aquaresilience/shared"
 
 export type {
+  ActionPatchFields,
   CreateActionRequest,
   PersistedPreparednessAction,
   PreparednessAction,
@@ -21,6 +26,9 @@ export interface NormalizedCreateActionInput {
   community: string | null
   scenario: string | null
 }
+
+/** The change PATCH makes to an action: only the status can change. */
+export type UpdateActionChanges = Pick<ActionPatchFields, "status">
 
 /** Server-side Notion settings. */
 export interface NotionConfig {

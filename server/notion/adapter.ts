@@ -11,6 +11,8 @@ import {
   type GetPageResponse,
   type QueryDataSourceParameters,
   type QueryDataSourceResponse,
+  type UpdatePageParameters,
+  type UpdatePageResponse,
 } from "@notionhq/client"
 import {
   NotionActionNotFoundError,
@@ -26,8 +28,10 @@ import {
   fromPageObject,
   isFullPageObject,
   normalizeCreateActionInput,
+  normalizeStatus,
   sameNotionId,
   toPageProperties,
+  toStatusProperties,
 } from "./mapping.js"
 import type {
   ActionPage,
@@ -35,6 +39,7 @@ import type {
   ListActionsOptions,
   NotionConfig,
   PersistedPreparednessAction,
+  UpdateActionChanges,
 } from "./types.js"
 
 /** The part of the Notion client the adapter uses. Tests inject a fake. */
@@ -42,17 +47,22 @@ export interface NotionClientLike {
   pages: {
     create(parameters: CreatePageParameters): Promise<CreatePageResponse>
     retrieve(parameters: GetPageParameters): Promise<GetPageResponse>
+    update(parameters: UpdatePageParameters): Promise<UpdatePageResponse>
   }
   dataSources: {
     query(parameters: QueryDataSourceParameters): Promise<QueryDataSourceResponse>
   }
 }
 
-/** The adapter: create and read preparedness actions in Notion. */
+/** The adapter: create, read and update preparedness actions in Notion. */
 export interface NotionAdapter {
   createAction(input: CreateActionRequest): Promise<PersistedPreparednessAction>
   listActions(options?: ListActionsOptions): Promise<ActionPage>
   getAction(id: string): Promise<PersistedPreparednessAction>
+  updateAction(
+    id: string,
+    changes: UpdateActionChanges
+  ): Promise<PersistedPreparednessAction>
 }
 
 export interface CreateNotionAdapterOptions {
@@ -70,6 +80,17 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
     options.client ??
     new Client({ auth: options.config.notionToken, ...options.clientOptions })
   const dataSourceId = options.config.dataSourceId
+
+  /** Reads one page and asks Notion for every property of an action. */
+  const readActionPage = (pageId: string): Promise<GetPageResponse> =>
+    callNotion(
+      () =>
+        client.pages.retrieve({
+          page_id: pageId,
+          filter_properties: [...ACTION_PROPERTY_NAMES],
+        }),
+      "getAction"
+    )
 
   return {
     async createAction(input: CreateActionRequest): Promise<PersistedPreparednessAction> {
@@ -112,32 +133,62 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
 
     async getAction(id: string): Promise<PersistedPreparednessAction> {
       const pageId = normalizePageId(id)
+      const page = await readActionPage(pageId)
+      return actionFromPage(page, dataSourceId, pageId)
+    },
+
+    async updateAction(
+      id: string,
+      changes: UpdateActionChanges
+    ): Promise<PersistedPreparednessAction> {
+      const pageId = normalizePageId(id)
+      const status = normalizeStatus(changes.status)
+      // Read before writing: only a page that is an action of this data source,
+      // and is not in the trash, may be changed.
+      const current = await readActionPage(pageId)
+      actionFromPage(current, dataSourceId, pageId)
       const page = await callNotion(
         () =>
-          client.pages.retrieve({
+          client.pages.update({
             page_id: pageId,
+            properties: toStatusProperties(status),
             filter_properties: [...ACTION_PROPERTY_NAMES],
           }),
-        "getAction"
+        "updateAction"
       )
-      const notFound = new NotionActionNotFoundError(
-        `No preparedness action with ID ${pageId} was found in the data source.`
-      )
-      if (!isFullPageObject(page)) {
-        throw notFound
-      }
-      if (page.in_trash || page.is_archived) {
-        throw notFound
-      }
-      if (
-        page.parent.type !== "data_source_id" ||
-        !sameNotionId(page.parent.data_source_id, dataSourceId)
-      ) {
-        throw notFound
-      }
-      return fromPageObject(page)
+      return actionFromPage(page, dataSourceId, pageId)
     },
   }
+}
+
+/**
+ * Reads a page returned by Notion as an action of the data source. A page
+ * that is missing, in the trash or outside the data source is not found.
+ */
+function actionFromPage(
+  page: GetPageResponse | UpdatePageResponse,
+  dataSourceId: string,
+  pageId: string
+): PersistedPreparednessAction {
+  if (!isFullPageObject(page)) {
+    throw actionNotFound(pageId)
+  }
+  if (page.in_trash || page.is_archived) {
+    throw actionNotFound(pageId)
+  }
+  if (
+    page.parent.type !== "data_source_id" ||
+    !sameNotionId(page.parent.data_source_id, dataSourceId)
+  ) {
+    throw actionNotFound(pageId)
+  }
+  return fromPageObject(page)
+}
+
+function actionNotFound(pageId: string): NotionActionNotFoundError {
+  return new NotionActionNotFoundError(
+    `No preparedness action with ID ${pageId} was found in the data source.`
+  )
 }
 
 function normalizePageSize(pageSize: number | undefined): number {
@@ -165,7 +216,7 @@ function normalizePageId(id: string): string {
   return trimmed
 }
 
-type AdapterOperation = "createAction" | "listActions" | "getAction"
+type AdapterOperation = "createAction" | "listActions" | "getAction" | "updateAction"
 
 async function callNotion<T>(
   operation: () => Promise<T>,
@@ -211,7 +262,7 @@ function translateNotionError(
           { cause: error }
         )
       case APIErrorCode.ObjectNotFound:
-        if (context === "getAction") {
+        if (context === "getAction" || context === "updateAction") {
           return new NotionActionNotFoundError(
             "No preparedness action with that ID was found, or the integration cannot see it.",
             { cause: error }

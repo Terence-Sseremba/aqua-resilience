@@ -17,6 +17,7 @@
     "build": "npm run build:server && npm run build --workspace=frontend",
     "start:server": "npm run start --workspace=server",
     "notion:verify": "npm run verify:notion --workspace=server",
+    "api:verify": "npm run verify:api --workspace=server",
     "verify:startup": "node scripts/verify-startup.mjs"
   },
   "devDependencies": {

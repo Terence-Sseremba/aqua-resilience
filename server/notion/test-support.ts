@@ -8,6 +8,8 @@ import {
   type PageObjectResponse,
   type QueryDataSourceParameters,
   type QueryDataSourceResponse,
+  type UpdatePageParameters,
+  type UpdatePageResponse,
 } from "@notionhq/client"
 import type { NotionClientLike } from "./adapter.js"
 
@@ -138,12 +140,14 @@ export interface FakeClientBehavior {
   create?: (parameters: CreatePageParameters) => Promise<CreatePageResponse>
   retrieve?: (parameters: GetPageParameters) => Promise<GetPageResponse>
   query?: (parameters: QueryDataSourceParameters) => Promise<QueryDataSourceResponse>
+  update?: (parameters: UpdatePageParameters) => Promise<UpdatePageResponse>
 }
 
 export interface FakeClient extends NotionClientLike {
   createCalls: CreatePageParameters[]
   retrieveCalls: GetPageParameters[]
   queryCalls: QueryDataSourceParameters[]
+  updateCalls: UpdatePageParameters[]
 }
 
 /**
@@ -154,10 +158,12 @@ export function makeFakeClient(behavior: FakeClientBehavior = {}): FakeClient {
   const createCalls: CreatePageParameters[] = []
   const retrieveCalls: GetPageParameters[] = []
   const queryCalls: QueryDataSourceParameters[] = []
+  const updateCalls: UpdatePageParameters[] = []
   return {
     createCalls,
     retrieveCalls,
     queryCalls,
+    updateCalls,
     pages: {
       create: async parameters => {
         createCalls.push(parameters)
@@ -172,6 +178,13 @@ export function makeFakeClient(behavior: FakeClientBehavior = {}): FakeClient {
           throw new Error("the fake client has no retrieve behavior")
         }
         return behavior.retrieve(parameters)
+      },
+      update: async parameters => {
+        updateCalls.push(parameters)
+        if (behavior.update === undefined) {
+          throw new Error("the fake client has no update behavior")
+        }
+        return behavior.update(parameters)
       },
     },
     dataSources: {

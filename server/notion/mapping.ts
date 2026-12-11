@@ -3,6 +3,7 @@ import type {
   PageObjectResponse,
   QueryDataSourceResponse,
   RichTextItemRequest,
+  UpdatePageParameters,
 } from "@notionhq/client"
 import type { PersistedPreparednessAction } from "@aquaresilience/shared"
 import { NotionInvalidInputError, NotionRequestError } from "./errors.js"
@@ -129,6 +130,28 @@ export function toPageProperties(input: NormalizedCreateActionInput): PageProper
     Community: textProperty(input.community),
     Scenario: textProperty(input.scenario),
   }
+}
+
+/** The `properties` object of a Notion update-page request. */
+type UpdatePageProperties = NonNullable<UpdatePageParameters["properties"]>
+
+/**
+ * Validates a status value passed at runtime. Unlike on create, a status
+ * change must be one of the supported values.
+ */
+export function normalizeStatus(value: unknown): ActionStatus {
+  if (typeof value !== "string" || !(STATUSES as readonly string[]).includes(value)) {
+    throw new NotionInvalidInputError(`The status must be one of: ${STATUSES.join(", ")}.`, {
+      field: "status",
+    })
+  }
+  // Membership was just checked against `STATUSES` at runtime.
+  return value as ActionStatus
+}
+
+/** Maps a status change to the one Notion property it updates. */
+export function toStatusProperties(status: ActionStatus): UpdatePageProperties {
+  return { Status: { type: "select", select: { name: status } } }
 }
 
 function richTextToPlainText(items: ReadonlyArray<{ plain_text: string }>): string | null {
