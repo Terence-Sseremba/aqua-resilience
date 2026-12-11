@@ -1,40 +1,25 @@
-/** Priority of a preparedness action, matching the Notion select options. */
-export type ActionPriority = "High" | "Medium" | "Low"
+import type { PreparednessAction, PersistedPreparednessAction } from "@aquaresilience/shared"
 
-/** Status of a preparedness action, matching the Notion select options. */
-export type ActionStatus = "Not started" | "In progress" | "Done"
+export type {
+  CreateActionRequest,
+  PersistedPreparednessAction,
+  PreparednessAction,
+} from "@aquaresilience/shared"
 
-/** A preparedness action as it is stored in Notion. */
-export interface PreparednessAction {
-  /** Notion page ID, with dashes. */
-  id: string
-  title: string
-  description: string | null
-  priority: ActionPriority | null
-  status: ActionStatus | null
-  communityScenario: string | null
-}
+/** Priority of a preparedness action, from the shared contract. */
+export type ActionPriority = PreparednessAction["priority"]
 
-/**
- * Input for creating a preparedness action. The title is required; everything
- * else is optional and gets a default on create (Priority Medium, Status Not
- * started). Values are validated at runtime so callers may pass parsed JSON.
- */
-export interface CreatePreparednessActionInput {
-  title: string
-  description?: string | null
-  priority?: ActionPriority | null
-  status?: ActionStatus | null
-  communityScenario?: string | null
-}
+/** Status of a preparedness action, from the shared contract. */
+export type ActionStatus = PreparednessAction["status"]
 
 /** A create input after validation, trimming and defaults. */
 export interface NormalizedCreateActionInput {
   title: string
-  description: string | null
+  description: string
   priority: ActionPriority
   status: ActionStatus
-  communityScenario: string | null
+  community: string | null
+  scenario: string | null
 }
 
 /** The change PATCH makes to an action: only the status can change. */
@@ -58,6 +43,6 @@ export interface ListActionsOptions {
 
 /** One page of actions. `nextCursor` is null on the last page. */
 export interface ActionPage {
-  actions: PreparednessAction[]
+  actions: PersistedPreparednessAction[]
   nextCursor: string | null
 }

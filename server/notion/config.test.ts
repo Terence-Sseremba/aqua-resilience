@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { loadNotionConfig } from "./config"
-import { NotionCredentialsError } from "./errors"
+import { loadNotionConfig } from "./config.js"
+import { NotionCredentialsError } from "./errors.js"
 
 const env = (values: Record<string, string>): NodeJS.ProcessEnv =>
   values as NodeJS.ProcessEnv

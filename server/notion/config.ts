@@ -1,5 +1,5 @@
-import { NotionCredentialsError } from "./errors"
-import type { NotionConfig } from "./types"
+import { NotionCredentialsError } from "./errors.js"
+import type { NotionConfig } from "./types.js"
 
 /**
  * Reads NOTION_TOKEN and NOTION_DATA_SOURCE_ID from the environment.

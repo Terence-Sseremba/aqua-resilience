@@ -5,13 +5,13 @@ import type {
   RichTextItemRequest,
   UpdatePageParameters,
 } from "@notionhq/client"
-import { NotionInvalidInputError } from "./errors"
+import type { PersistedPreparednessAction } from "@aquaresilience/shared"
+import { NotionInvalidInputError, NotionRequestError } from "./errors.js"
 import type {
   ActionPriority,
   ActionStatus,
   NormalizedCreateActionInput,
-  PreparednessAction,
-} from "./types"
+} from "./types.js"
 
 /** Notion property names in the Preparedness Actions data source. */
 export const ACTION_PROPERTY_NAMES = [
@@ -19,7 +19,8 @@ export const ACTION_PROPERTY_NAMES = [
   "Description",
   "Priority",
   "Status",
-  "Community/Scenario",
+  "Community",
+  "Scenario",
 ] as const
 
 /** Allowed Priority select options. */
@@ -71,6 +72,11 @@ function normalizeOptionalText(value: unknown, field: string): string | null {
   return trimmed
 }
 
+/** The shared contract stores the description as text; absent reads as "". */
+function normalizeDescription(value: unknown): string {
+  return normalizeOptionalText(value, "description") ?? ""
+}
+
 function normalizeEnumValue<T extends string>(
   value: unknown,
   allowed: readonly T[],
@@ -99,13 +105,18 @@ export function normalizeCreateActionInput(input: unknown): NormalizedCreateActi
   const record = input as Record<string, unknown>
   return {
     title: normalizeRequiredText(record.title, "title"),
-    description: normalizeOptionalText(record.description, "description"),
+    description: normalizeDescription(record.description),
     priority: normalizeEnumValue(record.priority, PRIORITIES, "priority", "Medium"),
     status: normalizeEnumValue(record.status, STATUSES, "status", "Not started"),
-    communityScenario: normalizeOptionalText(
-      record.communityScenario,
-      "communityScenario"
-    ),
+    community: normalizeOptionalText(record.community, "community"),
+    scenario: normalizeOptionalText(record.scenario, "scenario"),
+  }
+}
+
+function textProperty(value: string | null) {
+  return {
+    type: "rich_text" as const,
+    rich_text: value === null || value === "" ? [] : [textItem(value)],
   }
 }
 
@@ -113,16 +124,11 @@ export function normalizeCreateActionInput(input: unknown): NormalizedCreateActi
 export function toPageProperties(input: NormalizedCreateActionInput): PageProperties {
   return {
     Title: { type: "title", title: [textItem(input.title)] },
-    Description: {
-      type: "rich_text",
-      rich_text: input.description === null ? [] : [textItem(input.description)],
-    },
+    Description: textProperty(input.description),
     Priority: { type: "select", select: { name: input.priority } },
     Status: { type: "select", select: { name: input.status } },
-    "Community/Scenario": {
-      type: "rich_text",
-      rich_text: input.communityScenario === null ? [] : [textItem(input.communityScenario)],
-    },
+    Community: textProperty(input.community),
+    Scenario: textProperty(input.scenario),
   }
 }
 
@@ -159,40 +165,55 @@ function readTextProperty(page: PageObjectResponse, propertyName: string): strin
   return richTextToPlainText(property.rich_text)
 }
 
-function readEnumProperty<T extends string>(
+/**
+ * Reads a select property that the shared contract cannot represent as
+ * missing. A value that is absent or not one of the agreed options throws a
+ * clear error naming the action, instead of silently returning a null the
+ * contract does not allow.
+ */
+function readRequiredEnumProperty<T extends string>(
   page: PageObjectResponse,
   propertyName: string,
   allowed: readonly T[]
-): T | null {
+): T {
   const property = page.properties[propertyName]
-  if (property === undefined || property.type !== "select") return null
-  const optionName = property.select === null ? null : property.select.name
+  const optionName =
+    property !== undefined && property.type === "select" && property.select !== null
+      ? property.select.name
+      : null
   if (optionName === null || !(allowed as readonly string[]).includes(optionName)) {
-    return null
+    throw new NotionRequestError(
+      `Preparedness action ${page.id} has an unsupported ${propertyName} value in Notion. ` +
+        `Open it and set ${propertyName} to one of: ${allowed.join(", ")}.`
+    )
   }
   // Membership was just checked against `allowed` at runtime.
   return optionName as T
 }
 
 /**
- * Maps a Notion page to an action. A priority or status that is missing or
- * not one of the supported values becomes null, so one unusual row never
- * breaks the whole list.
+ * Maps a Notion page to the shared action contract. A missing title or
+ * description reads as an empty string; community and scenario are omitted
+ * when absent. Priority and status must be one of the agreed values.
  */
-export function fromPageObject(page: PageObjectResponse): PreparednessAction {
+export function fromPageObject(page: PageObjectResponse): PersistedPreparednessAction {
   const titleProperty = page.properties["Title"]
   const title =
     titleProperty !== undefined && titleProperty.type === "title"
       ? titleProperty.title.map(item => item.plain_text).join("")
       : ""
-  return {
+  const action: PersistedPreparednessAction = {
     id: page.id,
     title,
-    description: readTextProperty(page, "Description"),
-    priority: readEnumProperty(page, "Priority", PRIORITIES),
-    status: readEnumProperty(page, "Status", STATUSES),
-    communityScenario: readTextProperty(page, "Community/Scenario"),
+    description: readTextProperty(page, "Description") ?? "",
+    priority: readRequiredEnumProperty(page, "Priority", PRIORITIES),
+    status: readRequiredEnumProperty(page, "Status", STATUSES),
   }
+  const community = readTextProperty(page, "Community")
+  if (community !== null) action.community = community
+  const scenario = readTextProperty(page, "Scenario")
+  if (scenario !== null) action.scenario = scenario
+  return action
 }
 
 /**

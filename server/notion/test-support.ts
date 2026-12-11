@@ -11,16 +11,22 @@ import {
   type UpdatePageParameters,
   type UpdatePageResponse,
 } from "@notionhq/client"
-import type { NotionClientLike } from "./adapter"
+import type { NotionClientLike } from "./adapter.js"
 
-/** Builds a full Notion page object with the five action properties. */
+/**
+ * Builds a full Notion page object with the six action properties. Priority
+ * and status default to valid values because the shared contract cannot
+ * represent a missing one; pass an explicit null or an unknown string to
+ * simulate a row the adapter must reject.
+ */
 export function makeNotionPage(args: {
   id?: string
   title?: string
   description?: string | null
   priority?: string | null
   status?: string | null
-  communityScenario?: string | null
+  community?: string | null
+  scenario?: string | null
   dataSourceId?: string
   inTrash?: boolean
 }): PageObjectResponse {
@@ -44,6 +50,8 @@ export function makeNotionPage(args: {
     color: "default" as const,
     description: null,
   })
+  const richText = (value: string | null | undefined) =>
+    value === null || value === undefined ? [] : [text(value)]
   return {
     object: "page",
     id: args.id ?? "22222222-2222-2222-2222-222222222222",
@@ -69,28 +77,37 @@ export function makeNotionPage(args: {
       Description: {
         id: "desc",
         type: "rich_text",
-        rich_text:
-          args.description === null || args.description === undefined
-            ? []
-            : [text(args.description)],
+        rich_text: richText(args.description),
       },
       Priority: {
         id: "prio",
         type: "select",
-        select: args.priority ? select(args.priority) : null,
+        select:
+          args.priority === undefined
+            ? select("Medium")
+            : args.priority === null
+              ? null
+              : select(args.priority),
       },
       Status: {
         id: "stat",
         type: "select",
-        select: args.status ? select(args.status) : null,
+        select:
+          args.status === undefined
+            ? select("Not started")
+            : args.status === null
+              ? null
+              : select(args.status),
       },
-      "Community/Scenario": {
+      Community: {
         id: "comm",
         type: "rich_text",
-        rich_text:
-          args.communityScenario === null || args.communityScenario === undefined
-            ? []
-            : [text(args.communityScenario)],
+        rich_text: richText(args.community),
+      },
+      Scenario: {
+        id: "scen",
+        type: "rich_text",
+        rich_text: richText(args.scenario),
       },
     },
     icon: null,

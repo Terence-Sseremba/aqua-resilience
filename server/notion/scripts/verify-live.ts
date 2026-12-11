@@ -1,21 +1,31 @@
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { Client } from "@notionhq/client"
-import { createNotionAdapter, loadNotionConfig, NotionAdapterError } from "../index"
-import type { PreparednessAction } from "../types"
+import { createNotionAdapter, loadNotionConfig, NotionAdapterError } from "../index.js"
+import type {
+  CreateActionRequest,
+  PersistedPreparednessAction,
+} from "../types.js"
 
 /**
- * True when every field of the action survived the round trip through
- * Notion. The title alone is not enough: Notion always returns it, so a
- * response stripped to the title would otherwise look like a match.
+ * True when the stored action holds exactly the values that were submitted.
+ * The ID is left out because Notion assigns it.
+ *
+ * Every returned record is compared against the submitted values, not against
+ * another returned record: a value that is dropped on the way in is then
+ * missing from every read alike, and comparing reads with each other would
+ * not notice.
  */
-export function sameAction(left: PreparednessAction, right: PreparednessAction): boolean {
+export function matchesSubmitted(
+  submitted: CreateActionRequest,
+  stored: PersistedPreparednessAction
+): boolean {
   return (
-    left.id === right.id &&
-    left.title === right.title &&
-    left.description === right.description &&
-    left.priority === right.priority &&
-    left.status === right.status &&
-    left.communityScenario === right.communityScenario
+    stored.title === submitted.title &&
+    stored.description === submitted.description &&
+    stored.priority === submitted.priority &&
+    stored.status === submitted.status &&
+    stored.community === submitted.community &&
+    stored.scenario === submitted.scenario
   )
 }
 
@@ -27,7 +37,8 @@ export function sameAction(left: PreparednessAction, right: PreparednessAction):
  */
 async function main(): Promise<void> {
   try {
-    process.loadEnvFile()
+    // The foundation keeps server-side configuration in server/.env.
+    process.loadEnvFile(fileURLToPath(new URL("../../.env", import.meta.url)))
   } catch {
     // No .env file; the values may still be in the real environment.
   }
@@ -38,43 +49,57 @@ async function main(): Promise<void> {
 
   const title = `AQ-005 live check ${new Date().toISOString()}`
   console.log("LIVE CHECK: creating a preparedness action in Notion...")
-  const created = await adapter.createAction({
+  // Keep the submitted values: every returned record is compared against
+  // them, so a value that Notion drops on the way in is caught.
+  const submitted: CreateActionRequest = {
     title,
     description:
       "Temporary action created by the live verification check. It is archived at the end.",
     priority: "High",
     status: "Not started",
-    communityScenario: "Live check",
-  })
+    community: "Live check",
+    scenario: "Verification",
+  }
+  const created = await adapter.createAction(submitted)
   console.log(
     `LIVE CHECK: created action ${created.id} "${created.title}" priority=${created.priority} status=${created.status}`
   )
 
   let ok = true
-  try {
-    const fetched = await adapter.getAction(created.id)
-    const readBackMatches = sameAction(created, fetched)
-    console.log(
-      `LIVE CHECK: read the action back by ID, all fields matching: ${
-        readBackMatches ? "match" : "MISMATCH"
-      }`
-    )
-    if (!readBackMatches) {
+  const report = (
+    step: string,
+    stored: PersistedPreparednessAction | undefined,
+    detail: string
+  ): boolean => {
+    const matches = stored !== undefined && matchesSubmitted(submitted, stored)
+    console.log(`LIVE CHECK: ${step}, every submitted value persisted: ${matches ? "yes" : "no"}`)
+    if (!matches) {
       console.error(
-        `LIVE CHECK FAILED: fetched ${JSON.stringify(fetched)} but created ${JSON.stringify(created)}`
+        `LIVE CHECK FAILED: submitted ${JSON.stringify(submitted)} but ${detail} ${JSON.stringify(stored)}`
       )
+    }
+    return matches
+  }
+
+  try {
+    if (!report("the create response", created, "the create response held")) {
+      ok = false
+    }
+
+    const fetched = await adapter.getAction(created.id)
+    if (!report("read the action back by ID", fetched, "reading by ID held")) {
       ok = false
     }
 
     const page = await adapter.listActions({ pageSize: 100 })
     const listed = page.actions.find(action => action.id === created.id)
-    const listedMatches = listed !== undefined && sameAction(created, listed)
+    const foundInList = listed !== undefined
     console.log(
-      `LIVE CHECK: found the action in the list (${page.actions.length} actions on the first page), all fields matching: ${
-        listedMatches ? "yes" : "no"
+      `LIVE CHECK: found the action in the list (${page.actions.length} actions on the first page): ${
+        foundInList ? "yes" : "no"
       }`
     )
-    if (!listedMatches) {
+    if (!foundInList || !report("the listed action", listed, "the list held")) {
       ok = false
     }
   } finally {
