@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest"
-import { sameAction } from "./verify-live.js"
-import type { PersistedPreparednessAction } from "../types.js"
+import type { CreateActionRequest, PersistedPreparednessAction } from "../types.js"
+import { matchesSubmitted } from "./verify-live.js"
 
-const base: PersistedPreparednessAction = {
+const submitted: CreateActionRequest = {
+  title: "AQ-005 live check",
+  description: "Temporary action",
+  priority: "High",
+  status: "Not started",
+  community: "Live check",
+  scenario: "Verification",
+}
+
+const stored: PersistedPreparednessAction = {
   id: "22222222-2222-2222-2222-222222222222",
   title: "AQ-005 live check",
   description: "Temporary action",
@@ -12,27 +21,41 @@ const base: PersistedPreparednessAction = {
   scenario: "Verification",
 }
 
-describe("sameAction", () => {
-  it("matches an identical action", () => {
-    expect(sameAction(base, { ...base })).toBe(true)
+describe("matchesSubmitted", () => {
+  it("accepts a stored action that holds every submitted value", () => {
+    expect(matchesSubmitted(submitted, stored)).toBe(true)
   })
 
-  it("detects a lost field on the way back", () => {
-    expect(sameAction(base, { ...base, priority: "Low" })).toBe(false)
-    expect(sameAction(base, { ...base, description: "" })).toBe(false)
-    expect(sameAction(base, { ...base, status: "Done" })).toBe(false)
-    expect(sameAction(base, { ...base, community: "Other" })).toBe(false)
-    expect(sameAction(base, { ...base, scenario: "Other" })).toBe(false)
-    expect(sameAction(base, { ...base, title: "Different title" })).toBe(false)
-    expect(sameAction(base, { ...base, id: "99999999-9999-9999-9999-999999999999" })).toBe(false)
+  it("ignores the ID, which Notion assigns", () => {
+    expect(
+      matchesSubmitted(submitted, { ...stored, id: "99999999-9999-9999-9999-999999999999" })
+    ).toBe(true)
   })
 
-  it("detects an optional field that disappeared", () => {
-    const withoutCommunity = { ...base }
+  it("detects a submitted value that was not persisted", () => {
+    expect(matchesSubmitted(submitted, { ...stored, title: "Different title" })).toBe(false)
+    expect(matchesSubmitted(submitted, { ...stored, description: "" })).toBe(false)
+    expect(matchesSubmitted(submitted, { ...stored, priority: "Low" })).toBe(false)
+    expect(matchesSubmitted(submitted, { ...stored, status: "Done" })).toBe(false)
+    expect(matchesSubmitted(submitted, { ...stored, community: "Other" })).toBe(false)
+    expect(matchesSubmitted(submitted, { ...stored, scenario: "Other" })).toBe(false)
+  })
+
+  it("detects a submitted value that is missing from the stored action", () => {
+    const withoutCommunity = { ...stored }
     delete withoutCommunity.community
-    const withoutScenario = { ...base }
+    const withoutScenario = { ...stored }
     delete withoutScenario.scenario
-    expect(sameAction(base, withoutCommunity)).toBe(false)
-    expect(sameAction(base, withoutScenario)).toBe(false)
+    expect(matchesSubmitted(submitted, withoutCommunity)).toBe(false)
+    expect(matchesSubmitted(submitted, withoutScenario)).toBe(false)
+  })
+
+  it("accepts an absent optional value that was never submitted", () => {
+    const { community: _community, scenario: _scenario, ...withoutOptional } = submitted
+    expect(matchesSubmitted(withoutOptional, stored)).toBe(false)
+    const storedWithoutOptional = { ...stored }
+    delete storedWithoutOptional.community
+    delete storedWithoutOptional.scenario
+    expect(matchesSubmitted(withoutOptional, storedWithoutOptional)).toBe(true)
   })
 })
