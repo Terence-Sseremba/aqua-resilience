@@ -64,7 +64,7 @@ The compiled backend uses Node directly. Both development servers bind to loopba
 
 | Location | Purpose / ownership |
 | --- | --- |
-| `frontend/` | React + TypeScript + Vite shell; AQ-003 forms and AQ-004 dashboard features follow |
+| `frontend/` | React + TypeScript + Vite (Tailwind CSS) app: AQ-003 water inventory and AQ-004 readiness dashboard, calculated by the shared AQ-002 engine |
 | `server/src/` | AQ-001 startup, health endpoint, tests and import verification; also creates the server that serves the action routes |
 | `server/notion/` | Reserved for AQ-005 per issue #1; no adapter is created here |
 | `server/routes/` | AQ-006 action routes per issue #2, mounted by `server/src/app.ts` |
@@ -98,7 +98,7 @@ The exact public declarations live in `shared/src/assessment.ts`, `actions.ts`, 
 
 ### Assessment rules for AQ-002
 
-These rules are contracts, not an implemented calculation engine or runtime validator:
+These rules are implemented by `assessReadiness` (pure calculation) and `validateAssessmentInput` (runtime parsing of untrusted data, reporting `ValidationIssue`s) in `shared/src/readiness.ts`:
 
 - Population is a nonnegative safe integer; planning days is a positive safe integer.
 - Per-person daily usage and every usable-litres value must be finite and nonnegative.
