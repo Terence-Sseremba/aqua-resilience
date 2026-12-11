@@ -1,0 +1,269 @@
+import {
+  APIErrorCode,
+  APIResponseError,
+  Client,
+  isHTTPResponseError,
+  RequestTimeoutError,
+  type ClientOptions,
+  type CreatePageParameters,
+  type CreatePageResponse,
+  type GetPageParameters,
+  type GetPageResponse,
+  type QueryDataSourceParameters,
+  type QueryDataSourceResponse,
+} from "@notionhq/client"
+import {
+  NotionActionNotFoundError,
+  NotionAdapterError,
+  NotionInvalidInputError,
+  NotionNetworkError,
+  NotionPermissionError,
+  NotionRateLimitError,
+  NotionRequestError,
+} from "./errors.js"
+import {
+  ACTION_PROPERTY_NAMES,
+  fromPageObject,
+  isFullPageObject,
+  normalizeCreateActionInput,
+  sameNotionId,
+  toPageProperties,
+} from "./mapping.js"
+import type {
+  ActionPage,
+  CreateActionRequest,
+  ListActionsOptions,
+  NotionConfig,
+  PersistedPreparednessAction,
+} from "./types.js"
+
+/** The part of the Notion client the adapter uses. Tests inject a fake. */
+export interface NotionClientLike {
+  pages: {
+    create(parameters: CreatePageParameters): Promise<CreatePageResponse>
+    retrieve(parameters: GetPageParameters): Promise<GetPageResponse>
+  }
+  dataSources: {
+    query(parameters: QueryDataSourceParameters): Promise<QueryDataSourceResponse>
+  }
+}
+
+/** The adapter: create and read preparedness actions in Notion. */
+export interface NotionAdapter {
+  createAction(input: CreateActionRequest): Promise<PersistedPreparednessAction>
+  listActions(options?: ListActionsOptions): Promise<ActionPage>
+  getAction(id: string): Promise<PersistedPreparednessAction>
+}
+
+export interface CreateNotionAdapterOptions {
+  config: NotionConfig
+  /** Inject a fake client in tests. Production builds the real client. */
+  client?: NotionClientLike
+  /** Extra options for the real Notion client, such as a timeout. */
+  clientOptions?: ClientOptions
+}
+
+const DEFAULT_PAGE_SIZE = 100
+
+export function createNotionAdapter(options: CreateNotionAdapterOptions): NotionAdapter {
+  const client =
+    options.client ??
+    new Client({ auth: options.config.notionToken, ...options.clientOptions })
+  const dataSourceId = options.config.dataSourceId
+
+  return {
+    async createAction(input: CreateActionRequest): Promise<PersistedPreparednessAction> {
+      const normalized = normalizeCreateActionInput(input)
+      const page = await callNotion(
+        () =>
+          client.pages.create({
+            parent: { type: "data_source_id", data_source_id: dataSourceId },
+            properties: toPageProperties(normalized),
+            filter_properties: [...ACTION_PROPERTY_NAMES],
+          }),
+        "createAction"
+      )
+      if (!isFullPageObject(page)) {
+        throw new NotionRequestError(
+          "Notion created the action but returned it without its properties."
+        )
+      }
+      return fromPageObject(page)
+    },
+
+    async listActions(listOptions: ListActionsOptions | undefined): Promise<ActionPage> {
+      const pageSize = normalizePageSize(listOptions?.pageSize)
+      const startCursor = normalizeStartCursor(listOptions?.startCursor)
+      const response = await callNotion(
+        () =>
+          client.dataSources.query({
+            data_source_id: dataSourceId,
+            page_size: pageSize,
+            start_cursor: startCursor,
+            sorts: [{ timestamp: "created_time", direction: "descending" }],
+            filter_properties: [...ACTION_PROPERTY_NAMES],
+            result_type: "page",
+          }),
+        "listActions"
+      )
+      const actions = response.results.filter(isFullPageObject).map(fromPageObject)
+      return { actions, nextCursor: response.has_more ? response.next_cursor : null }
+    },
+
+    async getAction(id: string): Promise<PersistedPreparednessAction> {
+      const pageId = normalizePageId(id)
+      const page = await callNotion(
+        () =>
+          client.pages.retrieve({
+            page_id: pageId,
+            filter_properties: [...ACTION_PROPERTY_NAMES],
+          }),
+        "getAction"
+      )
+      const notFound = new NotionActionNotFoundError(
+        `No preparedness action with ID ${pageId} was found in the data source.`
+      )
+      if (!isFullPageObject(page)) {
+        throw notFound
+      }
+      if (page.in_trash || page.is_archived) {
+        throw notFound
+      }
+      if (
+        page.parent.type !== "data_source_id" ||
+        !sameNotionId(page.parent.data_source_id, dataSourceId)
+      ) {
+        throw notFound
+      }
+      return fromPageObject(page)
+    },
+  }
+}
+
+function normalizePageSize(pageSize: number | undefined): number {
+  if (pageSize === undefined) return DEFAULT_PAGE_SIZE
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    throw new NotionInvalidInputError(
+      "The page size must be a whole number from 1 to 100.",
+      { field: "pageSize" }
+    )
+  }
+  return pageSize
+}
+
+function normalizeStartCursor(startCursor: string | undefined): string | null {
+  if (startCursor === undefined) return null
+  const trimmed = startCursor.trim()
+  return trimmed === "" ? null : trimmed
+}
+
+function normalizePageId(id: string): string {
+  const trimmed = id.trim()
+  if (trimmed === "") {
+    throw new NotionInvalidInputError("The action ID must not be blank.", { field: "id" })
+  }
+  return trimmed
+}
+
+type AdapterOperation = "createAction" | "listActions" | "getAction"
+
+async function callNotion<T>(
+  operation: () => Promise<T>,
+  context: AdapterOperation
+): Promise<T> {
+  try {
+    return await operation()
+  } catch (error) {
+    throw translateNotionError(error, context)
+  }
+}
+
+function translateNotionError(
+  error: unknown,
+  context: AdapterOperation
+): NotionAdapterError {
+  if (RequestTimeoutError.isRequestTimeoutError(error)) {
+    return new NotionNetworkError(
+      "The request to Notion timed out. Check the connection and try again.",
+      { cause: error }
+    )
+  }
+  if (APIResponseError.isAPIResponseError(error)) {
+    switch (error.code) {
+      case APIErrorCode.Unauthorized:
+        return new NotionPermissionError(
+          "Notion rejected the integration token. Check that NOTION_TOKEN is a valid internal integration secret.",
+          { cause: error }
+        )
+      case APIErrorCode.RestrictedResource:
+        return new NotionPermissionError(
+          "Notion refused access. Connect the integration to the Preparedness Actions data source and give it permission to read and update pages.",
+          { cause: error }
+        )
+      case APIErrorCode.RateLimited:
+        return new NotionRateLimitError(
+          "Notion rate limited the request even after its automatic retries. Wait and try again.",
+          { retryAfterSeconds: readRetryAfterSeconds(error.headers), cause: error }
+        )
+      case APIErrorCode.GatewayTimeout:
+        return new NotionNetworkError(
+          "Notion's API timed out the request. Check the connection and try again.",
+          { cause: error }
+        )
+      case APIErrorCode.ObjectNotFound:
+        if (context === "getAction") {
+          return new NotionActionNotFoundError(
+            "No preparedness action with that ID was found, or the integration cannot see it.",
+            { cause: error }
+          )
+        }
+        return new NotionPermissionError(
+          "The data source was not found. Check NOTION_DATA_SOURCE_ID and connect the integration to the Preparedness Actions data source.",
+          { cause: error }
+        )
+      default: {
+        // A schema problem is only a plausible cause of a validation error on
+        // the calls that send the property schema; hint at the guide there.
+        const hint =
+          error.code === APIErrorCode.ValidationError && context !== "getAction"
+            ? " If the data source's property names differ from the setup guide, align them; see server/notion/README.md."
+            : ""
+        return new NotionRequestError(
+          `Notion returned an unexpected error.${hint}`,
+          { cause: error, notionCode: error.code }
+        )
+      }
+    }
+  }
+  if (isHTTPResponseError(error)) {
+    return new NotionRequestError(
+      `Notion returned an unexpected response (status ${error.status}).`,
+      { cause: error, notionCode: error.code }
+    )
+  }
+  return new NotionNetworkError(
+    "Could not reach the Notion API. Check the server's internet connection and try again.",
+    { cause: error }
+  )
+}
+
+function readRetryAfterSeconds(headers: unknown): number | undefined {
+  let raw: string | null | undefined
+  if (
+    typeof headers === "object" &&
+    headers !== null &&
+    typeof (headers as Headers).get === "function"
+  ) {
+    raw = (headers as Headers).get("retry-after")
+  } else if (typeof headers === "object" && headers !== null) {
+    for (const [key, value] of Object.entries(headers as Record<string, unknown>)) {
+      if (key.toLowerCase() === "retry-after" && typeof value === "string") {
+        raw = value
+        break
+      }
+    }
+  }
+  if (raw === undefined || raw === null) return undefined
+  const seconds = Number.parseInt(raw, 10)
+  return Number.isNaN(seconds) ? undefined : seconds
+}
