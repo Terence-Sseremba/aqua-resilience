@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { validateCreateAction, validateStatusPatch } from "./validate"
+import { validateCreateAction, validateStatusPatch } from "./validate.js"
 
 const longText = "a".repeat(2001)
 
@@ -10,10 +10,9 @@ describe("validateCreateAction", () => {
       ok: true,
       value: {
         title: "Check the tanks",
-        description: null,
+        description: "",
         priority: "Medium",
         status: "Not started",
-        communityScenario: null,
       },
     })
   })
@@ -24,7 +23,8 @@ describe("validateCreateAction", () => {
       description: " Before the dry season ",
       priority: "High",
       status: "In progress",
-      communityScenario: "Drought",
+      community: "Bwaise",
+      scenario: "Drought",
     })
     expect(result).toEqual({
       ok: true,
@@ -33,7 +33,8 @@ describe("validateCreateAction", () => {
         description: "Before the dry season",
         priority: "High",
         status: "In progress",
-        communityScenario: "Drought",
+        community: "Bwaise",
+        scenario: "Drought",
       },
     })
   })
@@ -51,7 +52,7 @@ describe("validateCreateAction", () => {
     })
   })
 
-  it.each(["description", "communityScenario"])("checks the optional field %s", field => {
+  it.each(["description", "community", "scenario"])("checks the optional field %s", field => {
     expect(validateCreateAction({ title: "A", [field]: 5 })).toEqual({
       ok: false,
       issues: [{ path: [field], code: "invalid_type", message: `The ${field} must be text.` }],
@@ -66,9 +67,9 @@ describe("validateCreateAction", () => {
         },
       ],
     })
-    expect(validateCreateAction({ title: "A", [field]: "   " })).toMatchObject({
+    expect(validateCreateAction({ title: "A", [field]: "   " })).toEqual({
       ok: true,
-      value: { [field]: null },
+      value: { title: "A", description: "", priority: "Medium", status: "Not started" },
     })
   })
 
@@ -83,18 +84,30 @@ describe("validateCreateAction", () => {
   })
 
   it("rejects an unknown field", () => {
-    expect(validateCreateAction({ title: "A", community: "Village" })).toEqual({
+    expect(validateCreateAction({ title: "A", owner: "Sam" })).toEqual({
       ok: false,
       issues: [
         {
-          path: ["community"],
+          path: ["owner"],
           code: "unknown_field",
-          message: `"community" is not an accepted field.`,
+          message: `"owner" is not an accepted field.`,
         },
       ],
     })
   })
 
+  it("rejects the combined field of the earlier adapter", () => {
+    expect(validateCreateAction({ title: "A", communityScenario: "Drought" })).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: ["communityScenario"],
+          code: "unknown_field",
+          message: `"communityScenario" is not an accepted field.`,
+        },
+      ],
+    })
+  })
   it("reports every problem, with known fields first", () => {
     const result = validateCreateAction({ title: "", priority: "Urgent", owner: "Sam" })
     expect(result).toEqual({

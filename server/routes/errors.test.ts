@@ -8,7 +8,7 @@ import {
   NotionPermissionError,
   NotionRateLimitError,
   NotionRequestError,
-} from "../notion/errors"
+} from "../notion/errors.js"
 import {
   BodyTooLargeError,
   InvalidJsonBodyError,
@@ -17,8 +17,8 @@ import {
   internalError,
   mapError,
   methodNotAllowed,
-} from "./errors"
-import type { ValidationIssue } from "./contracts"
+} from "./errors.js"
+import type { ValidationIssue } from "@aquaresilience/shared"
 
 describe("mapError", () => {
   it("reports every validation problem with status 400", () => {

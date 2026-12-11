@@ -6,29 +6,36 @@ the actions are stored for real in Notion.
 
 The Notion credentials stay on the server. A response never contains them.
 
+The request and response types come from the shared package,
+`@aquaresilience/shared`.
+
 ## Run the server
 
-1. Copy `.env.example` to `.env` and fill in `NOTION_TOKEN` and
+1. Copy `server/.env.example` to `server/.env` and fill in `NOTION_TOKEN` and
    `NOTION_DATA_SOURCE_ID`. The setup steps are in `server/notion/README.md`.
-2. Start the server:
+2. Start the server from the repository root:
 
    ```sh
-   npm run start:api
+   npm run start:server
    ```
 
    The server answers on `http://127.0.0.1:3001`. It is reachable from the same
-   machine only. Set `PORT` in `.env` to use another port. `npm run dev:api`
-   restarts the server when a file changes.
+   machine only. Set `PORT` in the environment to use another port.
+   `npm run dev:server` restarts the server when a file changes.
 
 The server starts even without credentials. The health check answers, and every
 action request gets a 503 until the credentials are set.
+
+The action routes are part of the backend. `server/src/app.ts` creates the server,
+answers the health check and hands the paths under `/api/actions` to the routes in
+this folder. `server/src/index.ts` is the entry point.
 
 ## Run the tests
 
 ```sh
 npm test            # unit and HTTP tests, no network and no token needed
 npm run typecheck
-npm run api:verify  # live check against real Notion, needs .env
+npm run api:verify  # live check against real Notion, needs server/.env
 ```
 
 ## Endpoints
@@ -71,22 +78,24 @@ curl http://127.0.0.1:3001/api/actions
       {
         "id": "22222222-2222-2222-2222-222222222222",
         "title": "Check the tanks",
-        "description": null,
-        "priority": null,
-        "status": "In progress",
-        "communityScenario": null
+        "description": "",
+        "priority": "Medium",
+        "status": "In progress"
       }
     ]
   }
 }
 ```
 
+`description` is always a string. `community` and `scenario` are present only
+when the action holds a value for them.
+
 ### Create an action
 
 ```sh
 curl -X POST http://127.0.0.1:3001/api/actions \
   -H 'Content-Type: application/json' \
-  -d '{"title":"Check the tanks","description":"Before the dry season","priority":"High","communityScenario":"Drought"}'
+  -d '{"title":"Check the tanks","description":"Before the dry season","priority":"High","community":"Bwaise","scenario":"Drought"}'
 ```
 
 ```json
@@ -99,13 +108,14 @@ curl -X POST http://127.0.0.1:3001/api/actions \
       "description": "Before the dry season",
       "priority": "High",
       "status": "Not started",
-      "communityScenario": "Drought"
+      "community": "Bwaise",
+      "scenario": "Drought"
     }
   }
 }
 ```
 
-`title` is required. `description` and `communityScenario` are optional text.
+`title` is required. `description`, `community` and `scenario` are optional text.
 `priority` is `High`, `Medium` (the default) or `Low`. `status` is `Not started`
 (the default), `In progress` or `Done`. Any other field is rejected.
 
@@ -127,7 +137,8 @@ curl -X PATCH http://127.0.0.1:3001/api/actions/22222222-2222-2222-2222-22222222
       "description": "Before the dry season",
       "priority": "High",
       "status": "In progress",
-      "communityScenario": "Drought"
+      "community": "Bwaise",
+      "scenario": "Drought"
     }
   }
 }
@@ -206,10 +217,8 @@ A request while the credentials are missing:
 ## Known limitations
 
 - `GET /api/actions` returns only the newest 100 actions. There is no pagination.
-- `PATCH` changes only the status.
+- `PATCH` changes only the status. The shared `PatchActionRequest` also allows
+  changing the other fields and carries the ID in the body. This API follows
+  issue #2, which specifies `PATCH /api/actions/:id` for a status change.
 - The server is reachable from the same machine only, and sends no cross-origin
   headers, so a frontend on another origin cannot call it yet.
-- The response shapes are a local copy of the AQ-001 contracts in
-  `contracts.ts`, because the shared package is not merged. The API uses the
-  adapter's `communityScenario` field, while AQ-001 defines separate `community`
-  and `scenario` fields.

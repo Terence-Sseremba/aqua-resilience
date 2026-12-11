@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { APIErrorCode, RequestTimeoutError } from "@notionhq/client"
-import { createNotionAdapter } from "../notion/adapter"
-import { makeFakeClient, makeNotionPage, notionApiError, type FakeClientBehavior } from "../notion/test-support"
-import { createApp } from "./app"
+import { createNotionAdapter } from "../notion/adapter.js"
+import { makeFakeClient, makeNotionPage, notionApiError, type FakeClientBehavior } from "../notion/test-support.js"
+import { createApp } from "../src/app.js"
 import {
   call,
   listen,
@@ -12,7 +12,7 @@ import {
   TEST_PAGE_ID,
   TEST_TOKEN,
   withTestServer,
-} from "./test-support"
+} from "./test-support.js"
 
 describe("the server", () => {
   it("answers the health check", async () => {
@@ -76,10 +76,9 @@ describe("GET /api/actions", () => {
               {
                 id: TEST_PAGE_ID,
                 title: "Check the tanks",
-                description: null,
-                priority: null,
+                description: "",
+                priority: "Medium",
                 status: "In progress",
-                communityScenario: null,
               },
             ],
           },
@@ -116,7 +115,8 @@ describe("POST /api/actions", () => {
             description: "Before the dry season",
             priority: "High",
             status: "Not started",
-            communityScenario: "Drought",
+            community: "Bwaise",
+            scenario: "Drought",
           }),
       },
       TEST_ENV,
@@ -125,7 +125,8 @@ describe("POST /api/actions", () => {
           title: "  Check the tanks  ",
           description: "Before the dry season",
           priority: "High",
-          communityScenario: "Drought",
+          community: "Bwaise",
+          scenario: "Drought",
         })
         expect(response.status).toBe(201)
         expect(response.body).toEqual({
@@ -137,7 +138,8 @@ describe("POST /api/actions", () => {
               description: "Before the dry season",
               priority: "High",
               status: "Not started",
-              communityScenario: "Drought",
+              community: "Bwaise",
+              scenario: "Drought",
             },
           },
         })

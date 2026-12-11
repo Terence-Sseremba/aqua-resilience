@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
 import { APIErrorCode, RequestTimeoutError } from "@notionhq/client"
-import { createNotionAdapter } from "./adapter"
-import { NotionActionNotFoundError, NotionInvalidInputError, NotionNetworkError } from "./errors"
-import { ACTION_PROPERTY_NAMES } from "./mapping"
-import { makeFakeClient, makeNotionPage, notionApiError } from "./test-support"
-import type { NotionConfig } from "./types"
+import { createNotionAdapter } from "./adapter.js"
+import { NotionActionNotFoundError, NotionInvalidInputError, NotionNetworkError } from "./errors.js"
+import { ACTION_PROPERTY_NAMES } from "./mapping.js"
+import { makeFakeClient, makeNotionPage, notionApiError } from "./test-support.js"
+import type { NotionConfig } from "./types.js"
 
 const config: NotionConfig = {
   notionToken: "test-token",

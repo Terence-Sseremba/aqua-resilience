@@ -1,5 +1,5 @@
-import { NotionAdapterError } from "../notion/errors"
-import type { ApiFailure } from "./contracts"
+import { NotionAdapterError } from "../notion/errors.js"
+import type { ApiFailure } from "@aquaresilience/shared"
 
 /** A request body that could not be read as JSON. */
 export class InvalidJsonBodyError extends Error {
@@ -97,17 +97,18 @@ export function mapError(error: unknown): MappedError {
         failure: failure("NOT_FOUND", "No preparedness action with that ID was found."),
       }
     case "notion_rate_limited": {
-      const retryAfterSeconds = error.retryAfterSeconds
-      return {
+      const mapped: MappedError = {
         status: 429,
         logCode: error.code,
-        headers:
-          retryAfterSeconds === undefined ? undefined : { "Retry-After": String(retryAfterSeconds) },
         failure: failure(
           "INTEGRATION_UNAVAILABLE",
           "The action store is limiting requests. Try again later."
         ),
       }
+      if (error.retryAfterSeconds !== undefined) {
+        mapped.headers = { "Retry-After": String(error.retryAfterSeconds) }
+      }
+      return mapped
     }
     default:
       return {

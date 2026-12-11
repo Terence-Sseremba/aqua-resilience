@@ -1,8 +1,8 @@
 import type { Server } from "node:http"
 import { pathToFileURL } from "node:url"
 import { Client, type UpdatePageParameters } from "@notionhq/client"
-import { createNotionAdapter, loadNotionConfig, NotionAdapterError } from "../../notion/index"
-import { createApp } from "../app"
+import { createNotionAdapter, loadNotionConfig, NotionAdapterError } from "../../notion/index.js"
+import { createApp } from "../../src/app.js"
 
 /**
  * Describes how a step differs from what was expected, or returns null when
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
             "Temporary action created by the API live check. It is archived at the end.",
           priority: "High",
           status: "Not started",
-          communityScenario: "API live check",
+          community: "API live check",
         },
         status: 201,
         ok: true,
@@ -172,11 +172,12 @@ async function runStep(
   baseUrl: string,
   step: Step
 ): Promise<{ passed: boolean; actionId?: string }> {
-  const response = await fetch(`${baseUrl}${step.path}`, {
-    method: step.method,
-    headers: step.body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: step.body === undefined ? undefined : JSON.stringify(step.body),
-  })
+  const init: RequestInit = { method: step.method }
+  if (step.body !== undefined) {
+    init.headers = { "Content-Type": "application/json" }
+    init.body = JSON.stringify(step.body)
+  }
+  const response = await fetch(`${baseUrl}${step.path}`, init)
   const text = await response.text()
   let body: unknown = undefined
   try {
@@ -197,7 +198,10 @@ async function runStep(
     return { passed: false }
   }
   console.log(`RESULT: PASS (${step.name})`)
-  return { passed: true, actionId: readActionId(body) }
+  const outcome: { passed: boolean; actionId?: string } = { passed: true }
+  const actionId = readActionId(body)
+  if (actionId !== undefined) outcome.actionId = actionId
+  return outcome
 }
 
 /** Reads the ID of the action in a response, so the next request can use it. */

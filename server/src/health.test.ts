@@ -30,9 +30,16 @@ describe("foundation HTTP boundary", () => {
     expect(response.headers.get("allow")).toBe("GET");
     expect(await response.json()).toMatchObject({ ok: false, error: { code: "METHOD_NOT_ALLOWED" } });
   });
-  it.each(["/unknown", "/api/actions"])("does not expose an unimplemented route: %s", async path => {
-    const response = await fetch(`${baseUrl}${path}`);
+  it("does not expose an unimplemented route", async () => {
+    const response = await fetch(`${baseUrl}/unknown`);
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  });
+ it("answers action routes as unavailable without an action store", async () => {
+    const response = await fetch(`${baseUrl}/api/actions`);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+    ok: false, error: { code: "INTEGRATION_UNAVAILABLE" },
+  });
   });
 });

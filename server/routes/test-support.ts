@@ -1,8 +1,8 @@
 import type { Server } from "node:http"
 import type { QueryDataSourceResponse } from "@notionhq/client"
-import { createNotionAdapter, type NotionClientLike } from "../notion/adapter"
-import { makeFakeClient, type FakeClient, type FakeClientBehavior } from "../notion/test-support"
-import { createAdapterProvider, createApp } from "./app"
+import { createNotionAdapter, type NotionClientLike } from "../notion/adapter.js"
+import { makeFakeClient, type FakeClient, type FakeClientBehavior } from "../notion/test-support.js"
+import { createAdapterProvider, createApp } from "../src/app.js"
 
 export const TEST_TOKEN = "secret-token-for-tests"
 export const TEST_DATA_SOURCE_ID = "11111111111111111111111111111111"
@@ -77,11 +77,12 @@ export async function call(
   body?: unknown
 ): Promise<TestResponse> {
   const hasBody = body !== undefined
-  const response = await fetch(`${baseUrl}${path}`, {
-    method,
-    headers: hasBody ? { "Content-Type": "application/json" } : undefined,
-    body: hasBody ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
-  })
+  const init: RequestInit = { method }
+  if (hasBody) {
+    init.headers = { "Content-Type": "application/json" }
+    init.body = typeof body === "string" ? body : JSON.stringify(body)
+  }
+  const response = await fetch(`${baseUrl}${path}`, init)
   const text = await response.text()
   let parsed: unknown = undefined
   try {

@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { NotionActionNotFoundError, NotionAdapterError } from "../notion/errors"
-import type { NotionAdapter } from "../notion/adapter"
-import type { PreparednessAction } from "../notion/types"
-import { mapError, methodNotAllowed, RequestValidationError } from "./errors"
-import { readJsonBody, sendFailure, sendSuccess } from "./http"
-import { validateCreateAction, validateStatusPatch } from "./validate"
+import { NotionActionNotFoundError, NotionAdapterError } from "../notion/errors.js"
+import type { NotionAdapter } from "../notion/adapter.js"
+import type { PersistedPreparednessAction } from "@aquaresilience/shared"
+import { mapError, methodNotAllowed, RequestValidationError } from "./errors.js"
+import { readJsonBody, sendFailure, sendSuccess } from "./http.js"
+import { validateCreateAction, validateStatusPatch } from "./validate.js"
 
 export interface RouteActionsOptions {
   getAdapter: () => NotionAdapter
@@ -16,16 +16,18 @@ const COLLECTION_PATH = /^\/api\/actions\/?$/
 const ITEM_PATH = /^\/api\/actions\/([^/]+)$/
 const NOTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Copies the six public fields, so nothing else from Notion can leave the server. */
-function toActionJson(action: PreparednessAction) {
-  return {
+/** Copies the seven public fields, so nothing else from Notion can leave the server. */
+function toActionJson(action: PersistedPreparednessAction): PersistedPreparednessAction {
+  const json: PersistedPreparednessAction = {
     id: action.id,
     title: action.title,
     description: action.description,
     priority: action.priority,
     status: action.status,
-    communityScenario: action.communityScenario,
   }
+  if (action.community !== undefined) json.community = action.community
+  if (action.scenario !== undefined) json.scenario = action.scenario
+  return json
 }
 
 /**

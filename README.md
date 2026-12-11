@@ -30,7 +30,7 @@ npm run dev:server
 
 Each consumer's `predev` script compiles shared exports automatically, including after a clean install with no `shared/dist`. The workspace-specific `npm run dev --workspace=frontend` and `npm run dev --workspace=server` commands do this too. If shared contracts change while either process is running, run `npm run build:shared` again. Restart consumers if needed.
 
-The backend health endpoint returns HTTP 200 with `{"status":"ok"}`. Unsupported health methods return 405; unknown endpoints return 404. No credentials are required and no Notion calls are made.
+The backend health endpoint returns HTTP 200 with `{"status":"ok"}`. Unsupported health methods return 405; unknown endpoints return 404. The backend also serves the preparedness action routes under `/api/actions` (issue #2, see `server/routes/README.md`). No credentials are required to start it: without them, action requests return 503 and no Notion call is made.
 
 ## Validation, tests and builds
 
@@ -45,7 +45,7 @@ npm run verify:startup
 
 `npm run build` builds shared, server and frontend in dependency order. `npm run typecheck` first compiles shared declarations, then checks all three workspaces, consumer contract fixtures, backend tests and tool configuration. An unused `@ts-expect-error` fails validation, so fixtures also verify rejection of invalid contract examples.
 
-Foundation tests make real local HTTP requests to an OS-assigned port. They cover health JSON, unsupported methods, unknown paths and the absence of action routes. No external service is used. Test discovery fails if no tests exist.
+Foundation tests make real local HTTP requests to an OS-assigned port. They cover health JSON, unsupported methods, unknown paths, and that action routes answer 503 when the server has no action store. No external service is used. Test discovery fails if no tests exist.
 
 After the backend build, `verify:startup` checks both development commands, frontend TSX transformation, and compiled backend health over HTTP, then stops its own process trees. Ports 5173 and 3001 must be free. It refuses to accept an existing listener as verification evidence.
 
@@ -65,9 +65,9 @@ The compiled backend uses Node directly. Both development servers bind to loopba
 | Location | Purpose / ownership |
 | --- | --- |
 | `frontend/` | React + TypeScript + Vite shell; AQ-003 forms and AQ-004 dashboard features follow |
-| `server/src/` | AQ-001 startup, health endpoint, tests and import verification |
+| `server/src/` | AQ-001 startup, health endpoint, tests and import verification; also creates the server that serves the action routes |
 | `server/notion/` | Reserved for AQ-005 per issue #1; no adapter is created here |
-| `server/routes/` | Reserved for AQ-006 per issue #2; no action routes are created here |
+| `server/routes/` | AQ-006 action routes per issue #2, mounted by `server/src/app.ts` |
 | `shared/src/` | Public contracts; AQ-002 will add pure TypeScript calculations |
 | `.github/workflows/` | Foundation CI |
 
@@ -125,7 +125,7 @@ Success is `{ ok: true, data: ... }`; failure is `{ ok: false, error: { code, me
 
 ## Environment variables
 
-`server/.env.example` contains only placeholders for `NOTION_TOKEN` and `NOTION_DATA_SOURCE_ID`. These are reserved for AQ-005; the foundation does not load or use them. A future local `server/.env` must remain ignored. Never put Notion credentials in frontend variables or commit real values. No environment file is needed to run the foundation.
+`server/.env.example` contains only placeholders for `NOTION_TOKEN` and `NOTION_DATA_SOURCE_ID`. The action API reads them from `server/.env` when a request arrives. A local `server/.env` must remain ignored. Never put Notion credentials in frontend variables or commit real values. No environment file is needed to run the foundation.
 
 ## Continuous integration
 

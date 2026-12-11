@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { UpdatePageParameters } from "@notionhq/client"
-import { createApp } from "../app"
-import { checkStep, cleanUp } from "./verify-api"
+import { createApp } from "../../src/app.js"
+import { checkStep, cleanUp } from "./verify-api.js"
 
 describe("checkStep", () => {
   it("accepts a step with the expected status and outcome", () => {

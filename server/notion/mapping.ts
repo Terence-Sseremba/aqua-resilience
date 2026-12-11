@@ -141,11 +141,11 @@ type UpdatePageProperties = NonNullable<UpdatePageParameters["properties"]>
  */
 export function normalizeStatus(value: unknown): ActionStatus {
   if (typeof value !== "string" || !(STATUSES as readonly string[]).includes(value)) {
-    throw new NotionInvalidInputError(
-      `The status must be one of: ${STATUSES.join(", ")}.`,
-      { field: "status" }
-    )
+    throw new NotionInvalidInputError(`The status must be one of: ${STATUSES.join(", ")}.`, {
+      field: "status",
+    })
   }
+  // Membership was just checked against `STATUSES` at runtime.
   return value as ActionStatus
 }
 

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import type { ApiSuccess } from "./contracts"
-import { BodyTooLargeError, InvalidJsonBodyError, type MappedError } from "./errors"
+import type { ApiSuccess } from "@aquaresilience/shared"
+import { BodyTooLargeError, InvalidJsonBodyError, type MappedError } from "./errors.js"
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
