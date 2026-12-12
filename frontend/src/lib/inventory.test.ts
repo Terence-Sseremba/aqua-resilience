@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  addResourceButtonId,
   assessDraft,
   dataOrigin,
+  fieldDomId,
+  focusAfterRemoving,
   isSimulated,
   parseAssessmentDraft,
   removeResource,
+  resourceErrorKey,
   simulatedSample,
   updatePlanningField,
   updateResource,
@@ -155,5 +159,27 @@ describe("simulated provenance", () => {
     expect(dataOrigin(draft)).toBe("partly-simulated");
     draft = updatePlanningField(draft, "planningDays", "5");
     expect(dataOrigin(draft)).toBe("manual");
+  });
+});
+
+describe("focusAfterRemoving", () => {
+  const nameField = (id: string) => fieldDomId(resourceErrorKey(id, "name"));
+  const [first, middle, last] = ["a", "b", "c"];
+  const resources = [first, middle, last].map((id) => ({
+    id,
+    name: id,
+    usableLitres: "1",
+    operationalStatus: "operational" as const,
+  }));
+
+  it("moves focus to the next card, or the previous card when the last one is removed", () => {
+    expect(focusAfterRemoving(resources, first)).toBe(nameField(middle));
+    expect(focusAfterRemoving(resources, middle)).toBe(nameField(last));
+    expect(focusAfterRemoving(resources, last)).toBe(nameField(middle));
+  });
+
+  it("falls back to the add button when no cards remain or the id is unknown", () => {
+    expect(focusAfterRemoving(resources.slice(0, 1), first)).toBe(addResourceButtonId);
+    expect(focusAfterRemoving(resources, "missing")).toBe(addResourceButtonId);
   });
 });

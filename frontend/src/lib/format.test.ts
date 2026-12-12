@@ -22,6 +22,17 @@ describe("formatDays", () => {
     expect(formatDays(6.19)).toBe("6.2 days");
   });
 
+  it("shows <0.1 days for positive coverage that rounds to zero, and 0 days only for zero", () => {
+    expect(formatDays(0.024)).toBe("<0.1 days");
+    expect(formatDays(Number.MIN_VALUE)).toBe("<0.1 days");
+    expect(formatDays(0.049)).toBe("<0.1 days");
+    expect(formatDays(0.05)).toBe("0.1 days");
+    expect(formatDays(0)).toBe("0 days");
+    expect(formatDays(-0)).toBe("0 days");
+    expect(daysLabel(0.024)).toBe("less than 0.1 days");
+    expect(daysLabel(0)).toBe("0 days");
+  });
+
   it("keeps finite values finite when scaling for rounding would overflow", () => {
     expect(formatDays(Number.MAX_VALUE)).not.toContain("∞");
     expect(formatDays(Number.MAX_VALUE).endsWith(" days")).toBe(true);
