@@ -117,15 +117,13 @@ These rules are implemented by `assessReadiness` (pure calculation) and `validat
 
 `PreparednessAction` allows an optional ID before persistence. API records use `PersistedPreparednessAction`, which requires a server/provider-assigned ID. Creation accepts `CreateActionRequest` without an ID.
 
-The approved `PatchActionRequest` is `{ id, changes }`, with at least one changed field. Omitted fields are preserved; `null` clears optional community/scenario values, which are omitted from returned records after clearing. Titles and IDs must be nonblank; no silent trimming. Runtime validation must reject unknown fields, invalid enums, empty patches and client-supplied POST IDs. TypeScript alone does not validate incoming JSON.
+Canonical PATCH /api/actions accepts the shared { id, changes } envelope. This release supports status changes only; other shared patch fields are reserved for future work and return 422. PATCH /api/actions/:id also accepts { status } or { changes: { status } }, with an optional matching body ID. GET /api/actions/:id retrieves a single action.
 
-Success is `{ ok: true, data: ... }`; failure is `{ ok: false, error: { code, message, issues? } }`. GET returns `{ actions: [...] }` (including an empty list); POST and PATCH return `{ action: ... }` containing the complete persisted record. Proposed HTTP statuses: GET/PATCH 200, POST 201, malformed request 400, validation 422, missing record 404, unsupported method 405, detected conflict 409, unavailable integration 503, unexpected error 500. Never expose provider credentials, stack traces or raw provider errors.
-
-**Coordination discrepancy:** issue #2 specifies `PATCH /api/actions/:id` for status updates, while the project lead explicitly approved `PATCH /api/actions` with the body-ID contract above. AQ-001 retains that approved contract and implements neither route. AQ-006 must reconcile its issue with the lead before implementing routing; its `server/routes/` ownership is unchanged. String-length limits, community/scenario identity, pagination and concurrent-update guarantees remain future API decisions.
+Creation preserves omitted description/priority/status defaults, trims text as before and rejects explicit nulls or unknown fields. It returns 201 with Location. Semantic errors return 422; malformed JSON returns 400. Method/request validation precedes Notion configuration. Health preserves { status: "ok" }. See the [complete request/response/error matrix](server/routes/README.md) and [Devin handoff](server/routes/DEVIN-HANDOFF.md).
 
 ## Environment variables
 
-`server/.env.example` contains only placeholders for `NOTION_TOKEN` and `NOTION_DATA_SOURCE_ID`. The action API reads them from `server/.env` when a request arrives. A local `server/.env` must remain ignored. Never put Notion credentials in frontend variables or commit real values. No environment file is needed to run the foundation.
+`server/.env.example` contains only placeholders for `NOTION_TOKEN` and `NOTION_DATA_SOURCE_ID`. Startup loads them from `server/.env` independently of the launch directory; inherited environment values take precedence. A missing file is allowed, while malformed/unreadable files fail with a sanitized diagnostic. Notion configuration is required only after an action request passes validation. A local `server/.env` must remain ignored. Never put Notion credentials in frontend variables or commit real values. No environment file is needed to run the foundation.
 
 ## Continuous integration
 

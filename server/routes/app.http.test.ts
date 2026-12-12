@@ -189,7 +189,7 @@ describe("request errors on the action routes", () => {
         priority: "Urgent",
         owner: "Sam",
       })
-      expect(response.status).toBe(400)
+      expect(response.status).toBe(422)
       expect(response.body).toEqual({
         ok: false,
         error: {
@@ -220,7 +220,7 @@ describe("request errors on the action routes", () => {
         status: "Paused",
         title: "A new title",
       })
-      expect(response.status).toBe(400)
+      expect(response.status).toBe(422)
       expect(response.body).toMatchObject({
         ok: false,
         error: {
@@ -262,7 +262,7 @@ describe("request errors on the action routes", () => {
     })
   })
 
-  it.each([["null", 400], ["[1]", 400], ['"x"', 400]])(
+  it.each([["null", 422], ["[1]", 422], ['"x"', 422]])(
     "rejects a body that is JSON but not an object: %s",
     async (body, status) => {
       await withTestServer({}, TEST_ENV, async ({ baseUrl }) => {
@@ -298,28 +298,28 @@ describe("request errors on the action routes", () => {
     )
   })
 
-  it("answers 404 for an ID that is not a UUID, without contacting Notion", async () => {
+  it("answers 422 for an ID that is not a UUID, without contacting Notion", async () => {
     await withTestServer({}, TEST_ENV, async ({ baseUrl, client }) => {
       const response = await call(baseUrl, "PATCH", "/api/actions/not-an-id", { status: "Done" })
-      expect(response.status).toBe(404)
-      expect(response.body).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } })
+      expect(response.status).toBe(422)
+      expect(response.body).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } })
       expect(client.updateCalls).toHaveLength(0)
     })
   })
 
-  it("answers 404 for a path with a bad escape", async () => {
+  it("answers 422 for a path with a bad escape", async () => {
     await withTestServer({}, TEST_ENV, async ({ baseUrl }) => {
       const response = await call(baseUrl, "PATCH", "/api/actions/%zz", { status: "Done" })
-      expect(response.status).toBe(404)
-      expect(response.body).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } })
+      expect(response.status).toBe(422)
+      expect(response.body).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } })
     })
   })
 
   it.each([
-    ["DELETE", "/api/actions", "GET, POST"],
-    ["PATCH", "/api/actions/", "GET, POST"],
-    ["GET", `/api/actions/${TEST_PAGE_ID}`, "PATCH"],
-    ["PUT", `/api/actions/${TEST_PAGE_ID}`, "PATCH"],
+    ["DELETE", "/api/actions", "GET, POST, PATCH"],
+    ["PUT", "/api/actions/", "GET, POST, PATCH"],
+    ["DELETE", `/api/actions/${TEST_PAGE_ID}`, "GET, PATCH"],
+    ["PUT", `/api/actions/${TEST_PAGE_ID}`, "GET, PATCH"],
   ])("answers 405 for %s %s", async (method, path, allow) => {
     // No body is sent: fetch refuses a body on GET, and the method is checked first.
     await withTestServer({}, TEST_ENV, async ({ baseUrl }) => {
@@ -384,9 +384,9 @@ describe("failures from Notion", () => {
             message: "The action store is not available right now. Try again later.",
           },
         })
-        // The spec says the adapter's message goes to the server log, never to the client.
+        // Logs contain a fixed code only; provider messages remain private.
         expect(logLines).toHaveLength(1)
-        expect(logLines[0]).toMatch(new RegExp(`^\\[actions\\] GET /api/actions failed: ${logCode}: .+`))
+        expect(logLines[0]).toBe("[actions] failed: " + logCode)
         expect(logLines[0]).not.toContain(TEST_TOKEN)
       }
     )
@@ -399,7 +399,7 @@ describe("failures from Notion", () => {
       expect(response.body).toMatchObject({ ok: false, error: { code: "INTEGRATION_UNAVAILABLE" } })
       expect(response.text).not.toContain("NOTION_TOKEN")
       expect(logLines[0]).toMatch(
-        /^\[actions\] GET \/api\/actions failed: notion_credentials_missing: .+/
+        /^\[actions\] failed: notion_credentials_missing$/
       )
     })
   })
@@ -428,7 +428,7 @@ describe("failures from Notion", () => {
           },
         })
         expect(logLines[0]).toMatch(
-          /^\[actions\] GET \/api\/actions failed: notion_rate_limited: .+/
+          /^\[actions\] failed: notion_rate_limited$/
         )
       }
     )
@@ -461,9 +461,8 @@ describe("failures from Notion", () => {
         ok: false,
         error: { code: "INTERNAL_ERROR", message: "The server could not handle the request." },
       })
-      // An unexpected error logs its stack frames, so it can be debugged. The
-      // message line is left out, because a message could hold a secret.
-      expect(logLines[0]).toMatch(/^\[actions\] GET \/api\/actions failed: TypeError\n\s*at /)
+      // Unexpected errors expose neither their name, message nor stack.
+      expect(logLines[0]).toMatch(/^\[actions\] failed: internal_error$/)
       expect(logLines[0]).not.toContain(TEST_TOKEN)
       expect(logLines[0]).not.toContain("secret detail")
       const next = await call(baseUrl, "GET", "/api/actions")

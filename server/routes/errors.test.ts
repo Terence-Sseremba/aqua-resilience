@@ -21,13 +21,13 @@ import {
 import type { ValidationIssue } from "@aquaresilience/shared"
 
 describe("mapError", () => {
-  it("reports every validation problem with status 400", () => {
+  it("reports every validation problem with status 422", () => {
     const issues: ValidationIssue[] = [
       { path: ["title"], code: "required", message: "The title is required." },
     ]
     const mapped = mapError(new RequestValidationError(issues))
     expect(mapped).toEqual({
-      status: 400,
+      status: 422,
       logCode: "validation_error",
       failure: {
         ok: false,
@@ -42,7 +42,7 @@ describe("mapError", () => {
 
   it("reports invalid input from the adapter as a validation error", () => {
     const mapped = mapError(new NotionInvalidInputError("detail", { field: "status" }))
-    expect(mapped.status).toBe(400)
+    expect(mapped.status).toBe(422)
     expect(mapped.failure.error).toEqual({
       code: "VALIDATION_ERROR",
       message: "Some fields in the request are not valid.",
@@ -95,7 +95,7 @@ describe("mapError", () => {
   it("reports an unexpected error without passing on its message", () => {
     const mapped = mapError(new TypeError("secret detail"))
     expect(mapped.status).toBe(500)
-    expect(mapped.logCode).toBe("TypeError")
+    expect(mapped.logCode).toBe("internal_error")
     expect(mapped.failure.error.code).toBe("INTERNAL_ERROR")
     expect(JSON.stringify(mapped.failure)).not.toContain("secret detail")
   })

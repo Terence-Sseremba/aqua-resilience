@@ -1,10 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { ApiFailure } from "@aquaresilience/shared";
 import { createNotionAdapter, type NotionAdapter, type NotionClientLike } from "../notion/adapter.js";
 import { NotionCredentialsError } from "../notion/errors.js";
 import { loadNotionConfig } from "../notion/config.js";
 import { routeActions } from "../routes/actions.js";
-import { mapError, methodNotAllowed } from "../routes/errors.js";
+import { mapError, methodNotAllowed, endpointNotFound } from "../routes/errors.js";
 import { sendFailure, sendJson } from "../routes/http.js";
 
 export interface CreateAppOptions {
@@ -31,7 +30,7 @@ export function createApp(options: CreateAppOptions = {}): Server {
   return createServer((request, response) => {
     handleRequest(request, response, options, log).catch(error => {
       // The last resort: a failure outside the routes must not hang the client.
-      log(`[actions] unhandled failure: ${error instanceof Error ? error.name : "Error"}`);
+      log("[actions] unhandled failure: internal_error");
       if (!response.headersSent) {
         sendFailure(response, mapError(error));
       } else {
@@ -61,10 +60,7 @@ async function handleRequest(
     log,
   });
   if (!handled) {
-    const error: ApiFailure = {
-      ok: false, error: { code: "NOT_FOUND", message: "Endpoint not found." },
-    };
-    response.writeHead(404).end(JSON.stringify(error));
+    sendFailure(response, endpointNotFound);
   }
 }
 

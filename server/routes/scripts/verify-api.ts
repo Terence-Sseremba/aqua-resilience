@@ -101,7 +101,7 @@ async function main(): Promise<void> {
           method: "PATCH",
           path: `/api/actions/${createdId}`,
           body: { status: "Paused" },
-          status: 400,
+          status: 422,
           ok: false,
         },
         {

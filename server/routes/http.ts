@@ -5,6 +5,7 @@ import { BodyTooLargeError, InvalidJsonBodyError, type MappedError } from "./err
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
 }
 
 /** Writes a JSON response with the headers the API always sends. */
