@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDays, formatLitres } from "./format";
+import { daysLabel, formatDays, formatLitres } from "./format";
 
 describe("formatLitres", () => {
   it("hides non-finite values and keeps grouped litres", () => {
@@ -20,5 +20,15 @@ describe("formatDays", () => {
     expect(formatDays(0)).toBe("0 days");
     expect(formatDays(1)).toBe("1 day");
     expect(formatDays(6.19)).toBe("6.2 days");
+  });
+
+  it("keeps finite values finite when scaling for rounding would overflow", () => {
+    expect(formatDays(Number.MAX_VALUE)).not.toContain("∞");
+    expect(formatDays(Number.MAX_VALUE).endsWith(" days")).toBe(true);
+    expect(formatDays(-Number.MAX_VALUE)).not.toContain("∞");
+    expect(formatDays(Number.MAX_VALUE / 5)).not.toContain("∞");
+    expect(daysLabel(Number.MAX_VALUE)).not.toContain("∞");
+    expect(formatDays(Number.MAX_SAFE_INTEGER)).toBe("9,007,199,254,740,991 days");
+    expect(formatDays(Number.POSITIVE_INFINITY)).toBe("--");
   });
 });
