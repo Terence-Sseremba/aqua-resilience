@@ -131,3 +131,32 @@ run them without separate mutation authorization. The live verifier's expected
 invalid-status code is updated to 422, but the script was not executed here.
 
 See [Devin API handoff](DEVIN-HANDOFF.md) for consumer integration guidance.
+
+## AQ-R05 corrective verification
+
+The API live helper's checkStep accepts a step only when both the HTTP status
+and the boolean ok outcome match expectations. Offline regressions cover wrong
+statuses with matching success/failure outcomes, correct matches, mismatched
+outcomes, and missing/nonboolean ok values. The helper is imported for these
+unit tests; its live main function is never invoked.
+
+The adapter disables the Notion SDK diagnostic callback, including when a caller
+supplies clientOptions.logger or enables DEBUG. SDK messages and arbitrary metadata
+are never forwarded by this callback. Errors still propagate through the existing
+adapter translator; HTTP routes retain their fixed diagnostic codes.
+
+adapter-logging.test.ts exercises the installed SDK with an injected offline fetch,
+synthetic credentials, and synthetic private markers in provider errors. It checks
+SDK error causes, error translation, HTTP status/envelopes, Retry-After, captured
+console output and route logs. No external provider request or mutation occurs.
+
+Run the focused regressions with:
+
+~~~sh
+npm test -- server/routes/scripts/verify-api.test.ts server/notion/adapter-logging.test.ts
+~~~
+
+These checks do not establish real Notion schema, permission or persistence
+compatibility. Live Notion acceptance remains pending separate authorization for
+creating, reading, updating and archiving real records. Do not run api:verify or
+notion:verify as part of offline verification.
