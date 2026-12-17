@@ -32,7 +32,7 @@ export class RequestValidationError extends Error {
 export interface MappedError {
   status: number
   failure: ApiFailure
-  /** An adapter error code or an error name. Never a message, which could hold secrets. */
+  /** A fixed adapter or application error code. Never a message, which could hold secrets. */
   logCode: string
   headers?: Record<string, string>
 }
@@ -54,7 +54,7 @@ function failure(
 export function mapError(error: unknown): MappedError {
   if (error instanceof RequestValidationError) {
     return {
-      status: 400,
+      status: 422,
       logCode: "validation_error",
       failure: failure("VALIDATION_ERROR", VALIDATION_MESSAGE, error.issues),
     }
@@ -75,12 +75,12 @@ export function mapError(error: unknown): MappedError {
     }
   }
   if (!(error instanceof NotionAdapterError)) {
-    return { ...internalError, logCode: error instanceof Error ? error.name : "Error" }
+    return internalError
   }
   switch (error.code) {
     case "notion_invalid_input":
       return {
-        status: 400,
+        status: 422,
         logCode: error.code,
         failure: failure("VALIDATION_ERROR", VALIDATION_MESSAGE, [
           {

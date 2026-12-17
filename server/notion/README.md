@@ -89,8 +89,12 @@ Every failure throws a subclass of `NotionAdapterError` with a stable `code`:
 | `NotionRequestError` | `notion_request_failed` | Any other Notion error, including properties that differ from the table above and stored values the contract cannot represent |
 
 Public error messages never contain the token or Notion's raw response text.
-The original provider error is kept on the error's `cause` for server logs
-only.
+The original provider error remains on the error's `cause` for internal error
+chaining; never log it directly. For clients constructed by the adapter, the
+adapter disables SDK diagnostic logging, including custom clientOptions.logger
+callbacks, because SDK logs may contain raw provider messages or metadata.
+Separately injected clients remain responsible for their own logging configuration.
+HTTP routes log fixed translated codes only.
 
 ## Run the tests
 
@@ -99,7 +103,11 @@ npm test
 npm run typecheck
 ```
 
-The unit tests need no token and no network.
+The unit tests need no real token and no external network. The SDK logging
+regressions use the installed SDK with an injected offline fetch and synthetic
+private markers; they verify translated failures and sanitized local HTTP
+responses and logs. Live Notion acceptance remains separate and requires explicit
+provider-operation authorization.
 
 ## Run the live check against real Notion
 

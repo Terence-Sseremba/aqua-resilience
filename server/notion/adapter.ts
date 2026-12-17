@@ -78,7 +78,14 @@ const DEFAULT_PAGE_SIZE = 100
 export function createNotionAdapter(options: CreateNotionAdapterOptions): NotionAdapter {
   const client =
     options.client ??
-    new Client({ auth: options.config.notionToken, ...options.clientOptions })
+    new Client({
+      auth: options.config.notionToken,
+      ...options.clientOptions,
+      // SDK diagnostics include raw provider messages/metadata, even at WARN.
+      // Keep errors flowing to callNotion; routes log their fixed translated codes.
+      // Set this after clientOptions so a custom logger cannot bypass sanitization.
+      logger: () => {},
+    })
   const dataSourceId = options.config.dataSourceId
 
   /** Reads one page and asks Notion for every property of an action. */

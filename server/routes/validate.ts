@@ -5,7 +5,7 @@ import type {
   CreateActionRequest,
   UpdateActionChanges,
 } from "../notion/types.js";
-import type { ValidationIssue } from "@aquaresilience/shared";
+import type { PatchActionRequest, ValidationIssue } from "@aquaresilience/shared";
 
 /** The result of checking a request body: the typed value, or every problem found. */
 export type ValidationResult<T> =
@@ -56,7 +56,7 @@ function validateOptionalText(
   value: unknown,
   field: "description" | "community" | "scenario"
 ): ValidationIssue | null {
-  if (value === undefined || value === null) return null;
+  if (value === undefined) return null;
   if (typeof value !== "string") return issue([field], "invalid_type", `The ${field} must be text.`);
   if (value.trim().length > TEXT_LIMIT) {
     return issue([field], "out_of_range", `The ${field} must be at most ${TEXT_LIMIT} characters.`);
@@ -69,7 +69,7 @@ function validateEnumValue(
   field: "priority" | "status",
   allowed: readonly string[]
 ): ValidationIssue | null {
-  if (value === undefined || value === null) return null;
+  if (value === undefined) return null;
   if (typeof value !== "string" || !allowed.includes(value)) {
     return issue([field], "invalid_value", `The ${field} must be one of: ${allowed.join(", ")}.`);
   }
@@ -78,7 +78,7 @@ function validateEnumValue(
 
 /** Blank or omitted optional text is stored as no value. Called only after validation. */
 function textOrNull(value: unknown): string | null {
-  if (value === undefined || value === null) return null;
+  if (value === undefined) return null;
   const trimmed = (value as string).trim();
   return trimmed === "" ? null : trimmed;
 }
@@ -126,4 +126,35 @@ export function validateStatusPatch(
   );
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, value: { status: body.status as ActionStatus } };
+}
+
+
+const ACTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type StatusPatchRequest = PatchActionRequest & { changes: UpdateActionChanges };
+
+/** IDs are provider UUIDs. Invalid input is a semantic failure, not a store lookup. */
+export function validateActionId(id: unknown): ValidationResult<string> {
+  return typeof id === "string" && ACTION_ID.test(id)
+    ? { ok: true, value: id }
+    : { ok: false, issues: [issue(["id"], "invalid_value", "A valid action UUID is required.")] };
+}
+
+/** Canonical body-ID patch plus the two existing path-ID compatibility forms. */
+export function validatePatchAction(body: unknown, pathId?: string): ValidationResult<StatusPatchRequest> {
+  if (!isRecord(body)) return { ok: false, issues: [NOT_AN_OBJECT] };
+  const nested = pathId === undefined || Object.hasOwn(body, "changes");
+  const id = validateActionId(pathId ?? body.id);
+  const issues: ValidationIssue[] = id.ok ? [] : [...id.issues];
+  if (pathId !== undefined && Object.hasOwn(body, "id")) {
+    const bodyId = validateActionId(body.id);
+    if (!bodyId.ok) issues.push(...bodyId.issues);
+    else if (bodyId.value.toLowerCase() !== pathId.toLowerCase()) {
+      issues.push(issue(["id"], "invalid_value", "The body ID must match the path ID."));
+    }
+  }
+  const changes = validateStatusPatch(nested ? body.changes : { status: body.status });
+  if (!changes.ok) issues.push(...changes.issues.map(found => ({ ...found, path: nested ? ["changes", ...found.path] : found.path })));
+  issues.push(...unknownFieldIssues(body, nested ? ["id", "changes"] : ["id", "status"]));
+  if (!id.ok || !changes.ok || issues.length > 0) return { ok: false, issues };
+  return { ok: true, value: { id: id.value, changes: changes.value } };
 }

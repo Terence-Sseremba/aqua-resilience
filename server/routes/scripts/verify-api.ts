@@ -13,7 +13,7 @@ export function checkStep(
   actual: { status: number; body: unknown }
 ): string | null {
   const outcome = describeOutcome(actual.body, expected.ok)
-  if (outcome === "match") return null
+  if (actual.status === expected.status && outcome === "match") return null
   return `expected status ${expected.status} and ok ${expected.ok}, got status ${actual.status} and ${outcome}`
 }
 
@@ -101,7 +101,7 @@ async function main(): Promise<void> {
           method: "PATCH",
           path: `/api/actions/${createdId}`,
           body: { status: "Paused" },
-          status: 400,
+          status: 422,
           ok: false,
         },
         {
