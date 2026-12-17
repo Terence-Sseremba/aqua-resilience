@@ -90,9 +90,11 @@ Every failure throws a subclass of `NotionAdapterError` with a stable `code`:
 
 Public error messages never contain the token or Notion's raw response text.
 The original provider error remains on the error's `cause` for internal error
-chaining; never log it directly. The adapter disables SDK diagnostic logging,
-including custom clientOptions.logger callbacks, because SDK logs may contain
-raw provider messages or metadata. HTTP routes log fixed translated codes only.
+chaining; never log it directly. For clients constructed by the adapter, the
+adapter disables SDK diagnostic logging, including custom clientOptions.logger
+callbacks, because SDK logs may contain raw provider messages or metadata.
+Separately injected clients remain responsible for their own logging configuration.
+HTTP routes log fixed translated codes only.
 
 ## Run the tests
 

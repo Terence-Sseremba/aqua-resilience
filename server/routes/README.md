@@ -140,10 +140,12 @@ statuses with matching success/failure outcomes, correct matches, mismatched
 outcomes, and missing/nonboolean ok values. The helper is imported for these
 unit tests; its live main function is never invoked.
 
-The adapter disables the Notion SDK diagnostic callback, including when a caller
-supplies clientOptions.logger or enables DEBUG. SDK messages and arbitrary metadata
-are never forwarded by this callback. Errors still propagate through the existing
-adapter translator; HTTP routes retain their fixed diagnostic codes.
+For clients constructed by the adapter, the adapter disables the Notion SDK
+diagnostic callback, including when a caller supplies clientOptions.logger or
+enables DEBUG. SDK messages and arbitrary metadata are never forwarded by this
+callback. Separately injected clients remain responsible for their own logging
+configuration. Errors still propagate through the existing adapter translator;
+HTTP routes retain their fixed diagnostic codes.
 
 adapter-logging.test.ts exercises the installed SDK with an injected offline fetch,
 synthetic credentials, and synthetic private markers in provider errors. It checks
