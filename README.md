@@ -60,6 +60,14 @@ curl http://127.0.0.1:3001/api/health
 
 The compiled backend uses Node directly. Both development servers bind to loopback. Deployment is outside AQ-001.
 
+## Local frontend/backend integration
+
+Vite development forwards relative /api requests to the loopback backend on port 3001.
+Start the existing dev:frontend and dev:server commands in separate terminals.
+See [AQ-R05B local workflow and preserved Vercel settings](docs/aq-r05b-local-integration.md)
+and the [AQ-R05C Devin handoff](docs/AQ-R05C-HANDOFF.md).
+This development proxy does not configure production routing or implement action persistence.
+
 ## Repository boundaries
 
 | Location | Purpose / ownership |
