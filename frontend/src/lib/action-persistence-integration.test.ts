@@ -15,6 +15,7 @@ it('reconciles a committed POST with a lost response through the real offline ro
       return response;
     });
     const c = createActionController(api);
+    await c.loadActions();
     await c.saveAction(request);
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => { unsubscribe(); reject(new Error('Reconciliation timed out')); }, 3000);

@@ -2,7 +2,7 @@ import type { CreateActionRequest, PersistedPreparednessAction } from "@aquaresi
 import { CircleCheck, LoaderCircle, RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
 import { ACTION_STATUSES, describeActionError, type ActionStatus } from "../lib/action-api";
-import { potentialMatches, submissionKey } from "../lib/action-controller";
+import { duplicateAcknowledgement, potentialMatches, submissionKey } from "../lib/action-controller";
 import type { ActionPersistence } from "../lib/use-action-persistence";
 import { Button } from "./ui/button";
 
@@ -21,13 +21,16 @@ export function SaveSuggestion({
   const messageId = useId();
   const submission = persistence.state.submissions[submissionKey(request)];
   const phase = submission?.phase;
-  const matches = potentialMatches(request, persistence.state.list.actions);
-  const needsDecision = phase !== "saved" && phase !== "pending" && (phase === "uncertain" || matches.length > 0);
-  const decisionKey = JSON.stringify([submissionKey(request), phase, matches.map(action => action.id)]);
+  const { list } = persistence.state;
+  const ready = list.phase === "loaded";
+  const matches = ready ? potentialMatches(request, list.actions) : [];
+  const decisionKey = duplicateAcknowledgement(request, persistence.state);
+  const needsDecision = decisionKey !== undefined;
+  const waitingForList = !ready && phase !== "saved" && phase !== "pending";
   const [acknowledged, setAcknowledged] = useState("");
-  const accepted = acknowledged === decisionKey;
+  const accepted = needsDecision && acknowledged === decisionKey;
   const error = submission && (submission.phase === "failed" || submission.phase === "uncertain") ? submission.error : undefined;
-  const locked = phase === "pending" || phase === "saved" || (needsDecision && !accepted);
+  const locked = !ready || phase === "pending" || phase === "saved" || (needsDecision && !accepted);
   const label =
     phase === "pending"
       ? "Saving…"
@@ -51,11 +54,11 @@ export function SaveSuggestion({
         className={`w-full sm:w-auto ${busy} ${phase === "saved" ? "text-success" : ""}`}
         aria-disabled={locked}
         aria-label={`${label}: ${title}`}
-        aria-describedby={error || needsDecision ? messageId : undefined}
+        aria-describedby={[needsDecision || waitingForList ? messageId : "", error ? `${messageId}-error` : ""].filter(Boolean).join(" ") || undefined}
         onClick={() => {
           if (!locked) {
             setAcknowledged("");
-            void persistence.controller.saveAction(request, { confirmUncertain: phase === "uncertain" && accepted, confirmDuplicate: accepted });
+            void persistence.controller.saveAction(request, accepted ? { acknowledgement: decisionKey } : {});
           }
         }}
       >
@@ -66,6 +69,18 @@ export function SaveSuggestion({
       <p role="status" className="sr-only">
         {phase === "pending" ? `Saving ${title}` : phase === "saved" ? `${title} saved` : ""}
       </p>
+      {waitingForList ? (
+        <p id={messageId} role="status" className="text-sm text-muted-foreground">
+          {list.phase === "failed"
+            ? <>Saving is unavailable until saved actions are retrieved successfully. <a className="underline" href="#saved-actions-refresh">Retry saved actions</a>.</>
+            : "Saving is unavailable while saved actions are being retrieved for duplicate checking."}
+        </p>
+      ) : null}
+      {phase === "saved" && !ready ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {list.phase === "failed" ? "Action saved. The saved actions list could not be refreshed." : "Action saved. Refreshing saved actions..."}
+        </p>
+      ) : null}
       {needsDecision ? (
         <div id={messageId} className="space-y-2 text-sm" role="status">
           <p>{matches.length > 0 ? "Potentially matching saved actions found. Similar fields do not confirm that this request created them." : "The save outcome remains unknown."}</p>
@@ -74,13 +89,13 @@ export function SaveSuggestion({
             <li key={action.id}><a className="break-words underline" href={`#saved-action-${action.id.toLowerCase()}`}>Inspect {action.title} ({action.status}) <span className="break-all">{action.id}</span></a></li>
           ))}</ul> : null}
           <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={accepted} onChange={event => setAcknowledged(event.target.checked ? decisionKey : "")} />
+            <input type="checkbox" checked={accepted} onChange={event => setAcknowledged(event.target.checked ? decisionKey ?? "" : "")} />
             I understand the duplicate risk and choose to create a separate action.
           </label>
         </div>
       ) : null}
       {error ? (
-        <p id={needsDecision ? undefined : messageId} role="alert" className="text-sm text-destructive">
+        <p id={`${messageId}-error`} role="alert" className="text-sm text-destructive">
           {error.uncertain ? describeActionError(error) : `Not saved. ${describeActionError(error)}`}
         </p>
       ) : null}
@@ -107,6 +122,7 @@ export function SavedActions({ persistence }: { persistence: ActionPersistence }
           type="button"
           variant="outline"
           size="touch"
+          id="saved-actions-refresh"
           className={busy}
           aria-disabled={loading}
           onClick={() => {
@@ -114,7 +130,7 @@ export function SavedActions({ persistence }: { persistence: ActionPersistence }
           }}
         >
           <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />
-          Refresh
+          {list.phase === "failed" ? "Retry saved actions" : "Refresh"}
         </Button>
       </div>
 
@@ -135,6 +151,9 @@ export function SavedActions({ persistence }: { persistence: ActionPersistence }
         </div>
       ) : null}
 
+      {list.phase !== "loaded" && list.actions.length > 0 ? (
+        <p className="text-sm text-muted-foreground">Showing the last retrieved records. They may be outdated until retrieval succeeds.</p>
+      ) : null}
       {list.actions.length > 0 ? (
         <ul className="grid gap-3 md:grid-cols-2">
           {list.actions.map((action) => (
@@ -151,6 +170,7 @@ function SavedActionItem({ action, persistence }: { action: PersistedPreparednes
   const messageId = useId();
   const update = persistence.state.updates[action.id];
   const pending = update?.phase === "pending";
+  const confirmed = update?.phase === "confirmed";
 
   return (
     <li id={`saved-action-${action.id.toLowerCase()}`} tabIndex={-1} className="scroll-mt-4 space-y-2 rounded-lg border border-border bg-card px-4 py-3">
@@ -167,10 +187,13 @@ function SavedActionItem({ action, persistence }: { action: PersistedPreparednes
         <select
           id={selectId}
           className="h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-busy:opacity-70"
-          value={pending ? update.status : action.status}
-          aria-busy={pending}
+          value={pending || confirmed ? update.status : action.status}
+          aria-busy={pending || (confirmed && persistence.state.list.phase === "loading")}
+          aria-disabled={pending || confirmed}
           aria-describedby={update ? messageId : undefined}
-          onChange={(event) => void persistence.controller.updateStatus(action.id, event.target.value as ActionStatus)}
+          onChange={(event) => {
+            if (!pending && !confirmed) void persistence.controller.updateStatus(action.id, event.target.value as ActionStatus);
+          }}
         >
           {ACTION_STATUSES.map((status) => (
             <option key={status} value={status}>
@@ -186,9 +209,13 @@ function SavedActionItem({ action, persistence }: { action: PersistedPreparednes
           >
             {update.phase === "pending"
               ? `Updating status to ${update.status}…`
-              : update.error.uncertain
-                ? describeActionError(update.error)
-                : `Status is still ${action.status}. ${describeActionError(update.error)}`}
+              : update.phase === "confirmed"
+                ? persistence.state.list.phase === "failed"
+                  ? "Status update confirmed. The saved actions list could not be refreshed."
+                  : "Status update confirmed. Refreshing saved actions..."
+                : update.error.uncertain
+                  ? describeActionError(update.error)
+                  : `Last retrieved status: ${action.status}. ${describeActionError(update.error)}`}
           </p>
         ) : null}
       </div>

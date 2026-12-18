@@ -17,9 +17,28 @@ it('renders potential matches as inspectable links and requires explicit duplica
   expect(renderToStaticMarkup(createElement(SavedActions, {persistence}))).toContain(`id="saved-action-${action.id}"`);
 });
 it('renders uncertainty without claiming a matching record confirms the save', async () => {
-  const controller = createActionController({...api,createAction:async()=>({ok:false,error:{kind:'network',message:'Synthetic',uncertain:true}})});
-  await controller.saveAction(request); await controller.loadActions();
+  let committed = false;
+  const controller = createActionController({...api,
+    listActions: async () => ({ok:true,value:committed ? [action] : []}),
+    createAction:async()=>{ committed = true; return {ok:false,error:{kind:'network',message:'Synthetic',uncertain:true}}; },
+  });
+  await controller.loadActions(); await controller.saveAction(request); await controller.loadActions();
   expect(controller.getState().submissions[submissionKey(request)]?.phase).toBe('uncertain');
   const html = renderToStaticMarkup(createElement(SaveSuggestion, {title:request.title,request,persistence:{controller,state:controller.getState()}}));
   expect(html).toContain('Create another action'); expect(html).toContain('do not confirm'); expect(html).toContain('role="alert"');
+});
+
+it('explains the readiness gate and offers a retry after retrieval failure', async () => {
+  const controller = createActionController({...api, listActions: async () => ({ok:false,error:{kind:'unavailable',message:'Synthetic',uncertain:false}})});
+  const render = () => renderToStaticMarkup(createElement(SaveSuggestion, {title:request.title,request,persistence:{controller,state:controller.getState()}}));
+  const loading = controller.loadActions();
+  expect(render()).toContain('aria-disabled="true"');
+  expect(render()).toContain('being retrieved for duplicate checking');
+  await loading;
+  expect(render()).toContain('aria-disabled="true"');
+  expect(render()).toContain('href="#saved-actions-refresh"');
+  const list = renderToStaticMarkup(createElement(SavedActions, {persistence:{controller,state:controller.getState()}}));
+  expect(list).toContain('id="saved-actions-refresh"');
+  expect(list).toContain('Retry saved actions');
+  expect(list).toContain('role="alert"');
 });
