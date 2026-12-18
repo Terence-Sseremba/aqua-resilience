@@ -141,6 +141,15 @@ export function removeResource(draft: AssessmentDraft, id: string): AssessmentDr
   };
 }
 
+export const addResourceButtonId = "add-water-resource";
+
+/** Where keyboard focus goes after removing a resource: the next card, else the previous one, else the add button. */
+export function focusAfterRemoving(resources: ResourceDraft[], id: string): string {
+  const index = resources.findIndex((resource) => resource.id === id);
+  const neighbour = index === -1 ? undefined : (resources[index + 1] ?? resources[index - 1]);
+  return neighbour ? fieldDomId(resourceErrorKey(neighbour.id, "name")) : addResourceButtonId;
+}
+
 export function isSimulated(draft: AssessmentDraft, key: string): boolean {
   return draft.simulatedFields.includes(key);
 }

@@ -5,8 +5,10 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { STATUS_LABELS, operationalStatuses, type OperationalStatus } from "../lib/statuses";
 import {
+  addResourceButtonId,
   createResourceDraft,
   fieldDomId,
+  focusAfterRemoving,
   isResourceSimulated,
   isSimulated,
   removeResource,
@@ -60,6 +62,11 @@ export function InventoryForm({
     const resource = createResourceDraft();
     pendingFocus.current = fieldDomId(resourceErrorKey(resource.id, "name"));
     onDraftChange({ ...draft, resources: [...draft.resources, resource] });
+  }
+
+  function removeResourceAndRefocus(id: string) {
+    pendingFocus.current = focusAfterRemoving(draft.resources, id);
+    onDraftChange(removeResource(draft, id));
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -158,14 +165,14 @@ export function InventoryForm({
                   visibleErrors={visibleErrors}
                   onChange={(patch) => changeResource(resource.id, patch)}
                   onTouch={onTouch}
-                  onRemove={() => onDraftChange(removeResource(draft, resource.id))}
+                  onRemove={() => removeResourceAndRefocus(resource.id)}
                 />
               </li>
             ))}
           </ul>
         )}
 
-        <Button type="button" variant="secondary" size="touch" onClick={addResource}>
+        <Button id={addResourceButtonId} type="button" variant="secondary" size="touch" onClick={addResource}>
           <Plus aria-hidden="true" />
           Add water resource
         </Button>
