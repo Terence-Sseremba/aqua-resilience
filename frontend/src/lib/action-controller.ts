@@ -47,41 +47,52 @@ export function createActionController(api: ActionApi) {
   const listeners = new Set<() => void>();
   let listRequest: Promise<void> | null = null;
   // Records confirmed while a list request is in flight, so a stale list cannot hide them.
-  let confirmedDuringLoad: PersistedPreparednessAction[] = [];
+  let generation = 0;
+  let mutationVersion = 0;
+  const confirmed = new Map<string, { version: number; action: PersistedPreparednessAction }>();
+  function remember(action: PersistedPreparednessAction) {
+    confirmed.set(action.id.toLowerCase(), { version: ++mutationVersion, action });
+  }
 
   function set(next: ActionPersistenceState) {
     state = next;
     for (const listener of listeners) listener();
   }
 
-  function loadActions(): Promise<void> {
-    if (listRequest) return listRequest;
-    confirmedDuringLoad = [];
+  function loadActions(fresh = false): Promise<void> {
+    if (listRequest && !fresh) return listRequest;
+    const ticket = ++generation;
+    const startedAt = mutationVersion;
     set({ ...state, list: { phase: "loading", actions: state.list.actions } });
     listRequest = api.listActions().then((result) => {
+      if (ticket !== generation) return;
       listRequest = null;
       if (result.ok) {
-        const missing = confirmedDuringLoad.filter((saved) => !result.value.some((action) => sameActionId(action.id, saved.id)));
-        set({ ...state, list: { phase: "loaded", actions: [...missing, ...result.value] } });
+        let actions = result.value;
+        for (const { version, action } of confirmed.values()) {
+          if (version > startedAt) actions = upsert(actions, action, true);
+        }
+        set({ ...state, list: { phase: "loaded", actions } });
       } else {
         set({ ...state, list: { phase: "failed", actions: state.list.actions, error: result.error } });
       }
-      confirmedDuringLoad = [];
+      confirmed.clear();
     });
     return listRequest;
   }
 
-  async function saveAction(request: CreateActionRequest, options: { confirmUncertain?: boolean } = {}): Promise<void> {
+  async function saveAction(request: CreateActionRequest, options: { confirmUncertain?: boolean; confirmDuplicate?: boolean } = {}): Promise<void> {
     const key = submissionKey(request);
     const current = state.submissions[key];
     if (current?.phase === "pending" || current?.phase === "saved") return;
     if (current?.phase === "uncertain" && !options.confirmUncertain) return;
+    if (potentialMatches(request, state.list.actions).length > 0 && !options.confirmDuplicate) return;
 
     set({ ...state, submissions: { ...state.submissions, [key]: { phase: "pending" } } });
     const result = await api.createAction(request);
     if (result.ok) {
       const saved = result.value;
-      if (listRequest) confirmedDuringLoad.push(saved);
+      remember(saved);
       set({
         ...state,
         submissions: { ...state.submissions, [key]: { phase: "saved", actionId: saved.id } },
@@ -91,7 +102,7 @@ export function createActionController(api: ActionApi) {
     }
     const phase = result.error.uncertain ? "uncertain" : "failed";
     set({ ...state, submissions: { ...state.submissions, [key]: { phase, error: result.error } } });
-    if (phase === "uncertain") void loadActions();
+    if (phase === "uncertain") void loadActions(true);
   }
 
   async function updateStatus(id: string, status: ActionStatus): Promise<void> {
@@ -102,11 +113,12 @@ export function createActionController(api: ActionApi) {
     const result = await api.updateActionStatus(action.id, status);
     const { [action.id]: _done, ...otherUpdates } = state.updates;
     if (result.ok) {
+      remember(result.value);
       set({ ...state, updates: otherUpdates, list: { ...state.list, actions: upsert(state.list.actions, result.value, false) } });
       return;
     }
     set({ ...state, updates: { ...otherUpdates, [action.id]: { phase: "failed", status, error: result.error } } });
-    if (result.error.uncertain) void loadActions();
+    if (result.error.uncertain) void loadActions(true);
   }
 
   return {
@@ -121,6 +133,17 @@ export function createActionController(api: ActionApi) {
     saveAction,
     updateStatus,
   };
+}
+
+/** Similarity only; status can change after creation. This never proves request identity. */
+export function potentialMatches(request: CreateActionRequest, actions: PersistedPreparednessAction[]) {
+  const text = (value: string | undefined) => (value ?? "").trim();
+  return actions.filter(action =>
+    text(action.title) === text(request.title) &&
+    text(action.description) === text(request.description) &&
+    action.priority === (request.priority ?? "Medium") &&
+    text(action.community) === text(request.community) &&
+    text(action.scenario) === text(request.scenario));
 }
 
 function upsert(actions: PersistedPreparednessAction[], action: PersistedPreparednessAction, prepend: boolean) {

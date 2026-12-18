@@ -1,7 +1,7 @@
 import type { CreateActionRequest, PersistedPreparednessAction } from "@aquaresilience/shared";
 import { describe, expect, it } from "vitest";
 import type { ActionApi, ActionApiError, ActionApiResult } from "./action-api";
-import { createActionController, submissionKey } from "./action-controller";
+import { createActionController, potentialMatches, submissionKey } from "./action-controller";
 
 const ID = "22222222-2222-2222-2222-222222222222";
 const saved: PersistedPreparednessAction = { id: ID, title: "Coordinate water provision", description: "Synthetic", priority: "High", status: "Not started" };
@@ -34,6 +34,112 @@ function fakeApi() {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("reliability ordering", () => {
+  it("isolates changed assessment submissions when saves finish out of order", async () => {
+    const { api, pending } = fakeApi(); const c = createActionController(api);
+    const changed = { ...request, scenario: "Simulated sample with edits" };
+    const first = c.saveAction(request); const second = c.saveAction(changed);
+    pending.create[1]!({ ok: true, value: { ...saved, id: ID.replace(/2/g, "3"), scenario: changed.scenario } }); await second;
+    pending.create[0]!({ ok: true, value: { ...saved, scenario: "Simulated sample" } }); await first;
+    expect(c.getState().submissions[key]?.phase).toBe("saved");
+    expect(c.getState().submissions[submissionKey(changed)]?.phase).toBe("saved");
+    expect(c.getState().list.actions).toHaveLength(2);
+  });
+
+  it("ignores an older successful list after fresh reconciliation fails", async () => {
+    const { api, pending } = fakeApi(); const c = createActionController(api);
+    const old = c.loadActions(); const fresh = c.loadActions(true);
+    pending.list[1]!({ ok: false, error: error("unavailable") }); await fresh;
+    pending.list[0]!({ ok: true, value: [saved] }); await old;
+    expect(c.getState().list.phase).toBe("failed");
+    const recovery = c.loadActions(); pending.list[2]!({ ok: true, value: [saved] }); await recovery;
+    expect(c.getState().list.phase).toBe("loaded");
+  });
+  it("keeps a created record when a stale GET omits it or returns an older copy", async () => {
+    for (const value of [[], [saved]]) {
+      const { api, pending } = fakeApi(); const c = createActionController(api);
+      const load = c.loadActions(); const save = c.saveAction(request);
+      const created = { ...saved, scenario: "Simulated sample" };
+      pending.create[0]!({ ok: true, value: created }); await save;
+      pending.list[0]!({ ok: true, value }); await load;
+      expect(c.getState().list.actions).toEqual([created]);
+    }
+  });
+
+  it("preserves concurrent updates to different actions", async () => {
+    const { api, pending } = fakeApi(); const c = createActionController(api);
+    const second = { ...saved, id: ID.replace(/2/g, "3") };
+    const initial = c.loadActions(); pending.list[0]!({ ok: true, value: [saved, second] }); await initial;
+    const load = c.loadActions();
+    const a = c.updateStatus(ID, "Done"); const b = c.updateStatus(second.id, "In progress");
+    pending.update[1]!({ ok: true, value: { ...second, status: "In progress" } }); await b;
+    pending.update[0]!({ ok: true, value: { ...saved, status: "Done" } }); await a;
+    pending.list[1]!({ ok: true, value: [saved, second] }); await load;
+    expect(c.getState().list.actions.map(a => a.status)).toEqual(["Done", "In progress"]);
+  });
+
+  it("keeps uncertainty after failed reconciliation and permits explicit separate creation", async () => {
+    const { api, calls, pending } = fakeApi(); const c = createActionController(api);
+    const save = c.saveAction(request); pending.create[0]!({ ok: false, error: error("network", true) }); await save;
+    pending.list[0]!({ ok: false, error: error("unavailable") }); await flush();
+    expect(c.getState().submissions[key]?.phase).toBe("uncertain");
+    expect(c.getState().list.phase).toBe("failed");
+    void c.saveAction(request); expect(calls.create).toHaveLength(1);
+    const recovery = c.loadActions();
+    pending.list[1]!({ ok: true, value: [{ ...saved, scenario: "Simulated sample" }] }); await recovery;
+    void c.saveAction(request, { confirmUncertain: true }); expect(calls.create).toHaveLength(1);
+    void c.saveAction(request, { confirmUncertain: true, confirmDuplicate: true });
+    void c.saveAction(request, { confirmUncertain: true, confirmDuplicate: true });
+    expect(calls.create).toHaveLength(2);
+    expect(calls.create[1]).toEqual(request);
+  });
+
+  it("finds multiple potential matches regardless of status while preserving scenario distinctions", () => {
+    const record = { ...saved, scenario: "Simulated sample" };
+    expect(potentialMatches(request, [record, { ...record, id: ID.replace(/2/g, "3"), status: "Done" }, { ...record, scenario: "Manual figures" }])).toHaveLength(2);
+  });
+
+  it("permits intentional separate creation after reload without bypassing pending protection", async () => {
+    const { api, calls, pending } = fakeApi(); const c = createActionController(api);
+    const load = c.loadActions(); pending.list[0]!({ ok: true, value: [{ ...saved, scenario: "Simulated sample" }] }); await load;
+    void c.saveAction(request, { confirmDuplicate: true }); void c.saveAction(request, { confirmDuplicate: true });
+    expect(calls.create).toEqual([request]);
+  });
+  it("preserves a confirmed PATCH against an older GET", async () => {
+    const { api, pending } = fakeApi();
+    const c = createActionController(api);
+    const initial = c.loadActions(); pending.list[0]!({ ok: true, value: [saved] }); await initial;
+    const stale = c.loadActions();
+    const update = c.updateStatus(ID, "Done");
+    pending.update[0]!({ ok: true, value: { ...saved, status: "Done" } }); await update;
+    pending.list[1]!({ ok: true, value: [saved] }); await stale;
+    expect(c.getState().list.actions[0]?.status).toBe("Done");
+  });
+
+  it("starts fresh reconciliation after uncertainty even with an older GET pending", async () => {
+    const { api, calls, pending } = fakeApi();
+    const c = createActionController(api);
+    const old = c.loadActions();
+    const save = c.saveAction(request);
+    pending.create[0]!({ ok: false, error: error("network", true) }); await save;
+    expect(calls.list).toBe(2);
+    pending.list[1]!({ ok: true, value: [{ ...saved, scenario: "Simulated sample" }] }); await flush();
+    pending.list[0]!({ ok: true, value: [] }); await old;
+    expect(c.getState().list.actions).toHaveLength(1);
+    expect(c.getState().submissions[key]?.phase).toBe("uncertain");
+    expect(calls.create).toHaveLength(1);
+  });
+
+  it("requires explicit duplicate confirmation after reinitialization", async () => {
+    const { api, calls, pending } = fakeApi();
+    const c = createActionController(api);
+    const load = c.loadActions();
+    pending.list[0]!({ ok: true, value: [{ ...saved, scenario: "Simulated sample", status: "Done" }] }); await load;
+    void c.saveAction(request);
+    expect(calls.create).toHaveLength(0);
+  });
+});
 
 describe("action list", () => {
   it("moves from loading to loaded or failed and ignores duplicate loads", async () => {

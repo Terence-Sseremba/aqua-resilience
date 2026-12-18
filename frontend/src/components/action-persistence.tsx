@@ -1,8 +1,8 @@
 import type { CreateActionRequest, PersistedPreparednessAction } from "@aquaresilience/shared";
 import { CircleCheck, LoaderCircle, RefreshCw } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { ACTION_STATUSES, describeActionError, type ActionStatus } from "../lib/action-api";
-import { submissionKey } from "../lib/action-controller";
+import { potentialMatches, submissionKey } from "../lib/action-controller";
 import type { ActionPersistence } from "../lib/use-action-persistence";
 import { Button } from "./ui/button";
 
@@ -21,15 +21,22 @@ export function SaveSuggestion({
   const messageId = useId();
   const submission = persistence.state.submissions[submissionKey(request)];
   const phase = submission?.phase;
+  const matches = potentialMatches(request, persistence.state.list.actions);
+  const needsDecision = phase !== "saved" && phase !== "pending" && (phase === "uncertain" || matches.length > 0);
+  const decisionKey = JSON.stringify([submissionKey(request), phase, matches.map(action => action.id)]);
+  const [acknowledged, setAcknowledged] = useState("");
+  const accepted = acknowledged === decisionKey;
   const error = submission && (submission.phase === "failed" || submission.phase === "uncertain") ? submission.error : undefined;
-  const locked = phase === "pending" || phase === "saved";
+  const locked = phase === "pending" || phase === "saved" || (needsDecision && !accepted);
   const label =
     phase === "pending"
       ? "Saving…"
       : phase === "saved"
         ? "Saved"
         : phase === "uncertain"
-          ? "Save again anyway"
+          ? "Create another action"
+          : matches.length > 0
+            ? "Create separate action"
           : phase === "failed"
             ? "Try saving again"
             : "Save action";
@@ -44,9 +51,12 @@ export function SaveSuggestion({
         className={`w-full sm:w-auto ${busy} ${phase === "saved" ? "text-success" : ""}`}
         aria-disabled={locked}
         aria-label={`${label}: ${title}`}
-        aria-describedby={error ? messageId : undefined}
+        aria-describedby={error || needsDecision ? messageId : undefined}
         onClick={() => {
-          if (!locked) void persistence.controller.saveAction(request, { confirmUncertain: phase === "uncertain" });
+          if (!locked) {
+            setAcknowledged("");
+            void persistence.controller.saveAction(request, { confirmUncertain: phase === "uncertain" && accepted, confirmDuplicate: accepted });
+          }
         }}
       >
         {phase === "pending" ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
@@ -56,8 +66,21 @@ export function SaveSuggestion({
       <p role="status" className="sr-only">
         {phase === "pending" ? `Saving ${title}` : phase === "saved" ? `${title} saved` : ""}
       </p>
+      {needsDecision ? (
+        <div id={messageId} className="space-y-2 text-sm" role="status">
+          <p>{matches.length > 0 ? "Potentially matching saved actions found. Similar fields do not confirm that this request created them." : "The save outcome remains unknown."}</p>
+          <p>Only the newest 100 stored records are retrieved. No match does not prove the action was not saved. Another save may create a duplicate.</p>
+          {matches.length > 0 ? <ul className="space-y-2">{matches.map(action => (
+            <li key={action.id}><a className="break-words underline" href={`#saved-action-${action.id.toLowerCase()}`}>Inspect {action.title} ({action.status}) <span className="break-all">{action.id}</span></a></li>
+          ))}</ul> : null}
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={accepted} onChange={event => setAcknowledged(event.target.checked ? decisionKey : "")} />
+            I understand the duplicate risk and choose to create a separate action.
+          </label>
+        </div>
+      ) : null}
       {error ? (
-        <p id={messageId} role="alert" className="text-sm text-destructive">
+        <p id={needsDecision ? undefined : messageId} role="alert" className="text-sm text-destructive">
           {error.uncertain ? describeActionError(error) : `Not saved. ${describeActionError(error)}`}
         </p>
       ) : null}
@@ -77,7 +100,7 @@ export function SavedActions({ persistence }: { persistence: ActionPersistence }
             Saved actions
           </h2>
           <p className="text-sm text-muted-foreground">
-            Actions saved to the team action list. Their scenario figures are planning estimates, not measurements.
+            Actions saved to the team action list. Only the newest 100 stored records are retrieved; absence does not prove an action was not saved. Their scenario figures are planning estimates, not measurements.
           </p>
         </div>
         <Button
@@ -130,7 +153,7 @@ function SavedActionItem({ action, persistence }: { action: PersistedPreparednes
   const pending = update?.phase === "pending";
 
   return (
-    <li className="space-y-2 rounded-lg border border-border bg-card px-4 py-3">
+    <li id={`saved-action-${action.id.toLowerCase()}`} tabIndex={-1} className="scroll-mt-4 space-y-2 rounded-lg border border-border bg-card px-4 py-3">
       <p className="text-sm font-medium">{action.title}</p>
       {action.description ? <p className="text-sm text-muted-foreground">{action.description}</p> : null}
       <p className="text-xs text-muted-foreground">
