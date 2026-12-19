@@ -50,7 +50,7 @@ async function main(): Promise<void> {
 
   const config = loadNotionConfig(process.env)
   const client = new Client({ auth: config.notionToken })
-  const server = createApp({
+  const server = createApp({ trustedLocalAccess: true,
     getAdapter: () => createNotionAdapter({ config, client }),
     log: line => console.error(line),
   })

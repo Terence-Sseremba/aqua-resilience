@@ -1,7 +1,11 @@
 import { NotionAdapterError } from "../notion/errors.js"
 import type { ApiFailure } from "@aquaresilience/shared"
 
+/** Authorization expired or was revoked before provider acquisition. */
+export class AuthorizationRequiredError extends Error {}
+
 /** A request body that could not be read as JSON. */
+
 export class InvalidJsonBodyError extends Error {
   constructor() {
     super("The request body is not valid JSON.")
@@ -52,6 +56,7 @@ function failure(
 
 /** Turns any error into a public error. Only the error code reaches the log. */
 export function mapError(error: unknown): MappedError {
+  if (error instanceof AuthorizationRequiredError) return { status: 401, logCode: "authorization_required", failure: failure("BAD_REQUEST", "Participant sign-in required.") };
   if (error instanceof RequestValidationError) {
     return {
       status: 422,

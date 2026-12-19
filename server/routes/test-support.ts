@@ -58,7 +58,7 @@ export async function withTestServer(
 ): Promise<void> {
   const client = makeFakeClient(behavior)
   const logLines: string[] = []
-  const server = createApp({
+  const server = createApp({ trustedLocalAccess: true,
     getAdapter: createAdapterProvider(env, client),
     log: line => logLines.push(line),
   })

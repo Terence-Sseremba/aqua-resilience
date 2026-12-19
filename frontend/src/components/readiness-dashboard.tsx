@@ -16,7 +16,7 @@ type ReadinessDashboardProps = {
   resources: ResourceDraft[];
   errors: FieldErrors;
   revealErrors: boolean;
-  persistence: ActionPersistence;
+  persistence: ActionPersistence | null;
 };
 
 export function ReadinessDashboard({
@@ -156,11 +156,11 @@ export function ReadinessDashboard({
                   <p className="text-sm font-medium">{action.title}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{action.detail}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{action.priority} priority</p>
-                  <SaveSuggestion
+                  {persistence ? <SaveSuggestion
                     title={action.title}
                     request={toCreateActionRequest(action, scenario)}
                     persistence={persistence}
-                  />
+                  /> : <a href="/auth/login" className="mt-3 inline-flex min-h-11 items-center text-sm underline">Sign in to save actions</a>}
                 </li>
               ))}
             </ul>

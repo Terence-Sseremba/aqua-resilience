@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "workspaces": ["frontend", "server", "shared"],
-  "engines": { "node": ">=26 <27", "npm": ">=11 <12" },
+  "engines": { "node": ">=26.15.1 <27", "npm": ">=11 <12" },
   "packageManager": "npm@11.21.3",
   "scripts": {
     "dev:frontend": "npm run dev --workspace=frontend",

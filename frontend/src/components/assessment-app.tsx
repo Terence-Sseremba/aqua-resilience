@@ -14,7 +14,7 @@ import {
   simulatedSample,
   type AssessmentDraft,
 } from "../lib/inventory";
-import { useActionPersistence } from "../lib/use-action-persistence";
+import { useParticipantSession } from "../lib/use-participant-session";
 
 export function AssessmentApp() {
   const [draft, setDraft] = useState<AssessmentDraft>(emptyDraft);
@@ -24,7 +24,8 @@ export function AssessmentApp() {
   // Single pass through the shared AQ-002 validator and engine per draft change.
   const parsed = useMemo(() => assessDraft(draft), [draft]);
   const origin = dataOrigin(draft);
-  const persistence = useActionPersistence();
+  const participant = useParticipantSession();
+  const persistence = participant.state.persistence;
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -115,7 +116,26 @@ export function AssessmentApp() {
             />
           </div>
         </div>
-        <SavedActions persistence={persistence} />
+        {persistence ? (
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-sm text-muted-foreground">Approved participant</p>
+            <Button type="button" variant="outline" onClick={() => void participant.logout()}>Sign out</Button>
+          </div>
+        ) : null}
+        {persistence ? <SavedActions persistence={persistence} /> : (
+          <section className="mt-10 space-y-3" aria-labelledby="saved-actions-title">
+            <h2 id="saved-actions-title" className="text-xl font-semibold tracking-tight">Saved actions</h2>
+            <p className="text-sm text-muted-foreground">Saving and viewing the shared preparedness action list is available to approved participants.</p>
+            {participant.state.phase === "checking" ? <p role="status">Checking participant access…</p> : (
+              <>
+                {new URLSearchParams(window.location.search).get("auth") === "denied" ? <p role="alert">Sign-in was not authorized. Only approved participant accounts can access saved actions.</p> : null}
+                {participant.state.phase === "unavailable" ? <p role="status">Participant sign-in is temporarily unavailable. You can continue exploring the demonstration.</p> : null}
+                {participant.state.phase === "logout-failed" ? <p role="alert">Private records were cleared, but server sign-out could not be confirmed. Clear cookies for this site or sign in again to retry.</p> : null}
+                <a href="/auth/login" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">Sign in with GitHub</a>
+              </>
+            )}
+          </section>
+        )}
       </main>
 
     </div>

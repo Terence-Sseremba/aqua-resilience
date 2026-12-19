@@ -33,6 +33,7 @@ import {
   toPageProperties,
   toStatusProperties,
 } from "./mapping.js"
+import type { ProviderBudget } from "./provider-budget.js"
 import type {
   ActionPage,
   CreateActionRequest,
@@ -71,45 +72,64 @@ export interface CreateNotionAdapterOptions {
   client?: NotionClientLike
   /** Extra options for the real Notion client, such as a timeout. */
   clientOptions?: ClientOptions
+  /** Shared production-wide outbound call budget. */
+  budget?: ProviderBudget
 }
 
 const DEFAULT_PAGE_SIZE = 100
+const boundedFetch: NonNullable<ClientOptions["fetch"]> = async (url, init) => {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000), redirect: "error" })
+  const body = response.body
+  return { ok: response.ok, status: response.status, headers: response.headers, text: () => response.text(),
+    body: body ? { getReader: () => { const reader = body.getReader(); return { releaseLock: () => reader.releaseLock(), cancel: () => reader.cancel(), read: async () => { const result = await reader.read(); return result.done ? { done: true } : { done: false, value: result.value } } } } } : null }
+}
 
 export function createNotionAdapter(options: CreateNotionAdapterOptions): NotionAdapter {
+  if (process.env.AQ_OFFLINE === "1" && !options.client && !options.clientOptions?.fetch) throw new NotionNetworkError("Offline mode requires a fake provider.");
   const client =
     options.client ??
     new Client({
       auth: options.config.notionToken,
       ...options.clientOptions,
+      ...(options.budget === undefined ? {} : {
+        retry: false,
+        timeoutMs: 11_000,
+        fetch: options.clientOptions?.fetch ?? boundedFetch,
+      }),
       // SDK diagnostics include raw provider messages/metadata, even at WARN.
       // Keep errors flowing to callNotion; routes log their fixed translated codes.
       // Set this after clientOptions so a custom logger cannot bypass sanitization.
       logger: () => {},
     })
   const dataSourceId = options.config.dataSourceId
+  const begin = () => options.budget?.deadline() ?? 0
+  function invoke<T>(operation: () => Promise<T>, context: AdapterOperation, deadline: number): Promise<T> {
+    const attempt = () => callNotion(operation, context)
+    return options.budget?.run(deadline, attempt) ?? attempt()
+  }
 
   /** Reads one page and asks Notion for every property of an action. */
-  const readActionPage = (pageId: string): Promise<GetPageResponse> =>
-    callNotion(
+  const readActionPage = (pageId: string, deadline: number): Promise<GetPageResponse> =>
+    invoke(
       () =>
         client.pages.retrieve({
           page_id: pageId,
           filter_properties: [...ACTION_PROPERTY_NAMES],
         }),
-      "getAction"
+      "getAction", deadline
     )
 
   return {
     async createAction(input: CreateActionRequest): Promise<PersistedPreparednessAction> {
       const normalized = normalizeCreateActionInput(input)
-      const page = await callNotion(
+      const page = await invoke(
         () =>
           client.pages.create({
             parent: { type: "data_source_id", data_source_id: dataSourceId },
             properties: toPageProperties(normalized),
             filter_properties: [...ACTION_PROPERTY_NAMES],
           }),
-        "createAction"
+        "createAction", begin()
       )
       if (!isFullPageObject(page)) {
         throw new NotionRequestError(
@@ -122,7 +142,7 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
     async listActions(listOptions: ListActionsOptions | undefined): Promise<ActionPage> {
       const pageSize = normalizePageSize(listOptions?.pageSize)
       const startCursor = normalizeStartCursor(listOptions?.startCursor)
-      const response = await callNotion(
+      const response = await invoke(
         () =>
           client.dataSources.query({
             data_source_id: dataSourceId,
@@ -132,7 +152,7 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
             filter_properties: [...ACTION_PROPERTY_NAMES],
             result_type: "page",
           }),
-        "listActions"
+        "listActions", begin()
       )
       const actions = response.results.filter(isFullPageObject).map(fromPageObject)
       return { actions, nextCursor: response.has_more ? response.next_cursor : null }
@@ -140,7 +160,7 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
 
     async getAction(id: string): Promise<PersistedPreparednessAction> {
       const pageId = normalizePageId(id)
-      const page = await readActionPage(pageId)
+      const page = await readActionPage(pageId, begin())
       return actionFromPage(page, dataSourceId, pageId)
     },
 
@@ -152,16 +172,17 @@ export function createNotionAdapter(options: CreateNotionAdapterOptions): Notion
       const status = normalizeStatus(changes.status)
       // Read before writing: only a page that is an action of this data source,
       // and is not in the trash, may be changed.
-      const current = await readActionPage(pageId)
+      const deadline = begin()
+      const current = await readActionPage(pageId, deadline)
       actionFromPage(current, dataSourceId, pageId)
-      const page = await callNotion(
+      const page = await invoke(
         () =>
           client.pages.update({
             page_id: pageId,
             properties: toStatusProperties(status),
             filter_properties: [...ACTION_PROPERTY_NAMES],
           }),
-        "updateAction"
+        "updateAction", deadline
       )
       return actionFromPage(page, dataSourceId, pageId)
     },
@@ -260,7 +281,7 @@ function translateNotionError(
         )
       case APIErrorCode.RateLimited:
         return new NotionRateLimitError(
-          "Notion rate limited the request even after its automatic retries. Wait and try again.",
+          "Notion rate limited the request. Wait and try again.",
           { retryAfterSeconds: readRetryAfterSeconds(error.headers), cause: error }
         )
       case APIErrorCode.GatewayTimeout:

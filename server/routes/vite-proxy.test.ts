@@ -28,7 +28,7 @@ const client = makeFakeClient({
   update: async () => makeNotionPage({ title, status: "Done" }),
 });
 const logs: string[] = [];
-const backend = createApp({
+const backend = createApp({ trustedLocalAccess: true,
   getAdapter: () => createNotionAdapter({
     config: { notionToken: "aq-r05b-synthetic-token", dataSourceId: TEST_DATA_SOURCE_ID },
     client,

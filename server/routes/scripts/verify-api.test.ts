@@ -49,7 +49,7 @@ describe("checkStep", () => {
 
 describe("cleanUp", () => {
   async function startServer() {
-    const server = createApp({
+    const server = createApp({ trustedLocalAccess: true,
       getAdapter: () => {
         throw new Error("The server is never called in this test.")
       },

@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    setupFiles: ["./scripts/offline-test-setup.ts"],
     include: ["server/**/*.test.ts", "shared/**/*.test.ts", "frontend/**/*.test.ts"],
     passWithNoTests: false,
   },
