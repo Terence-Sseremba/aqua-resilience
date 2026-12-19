@@ -1,12 +1,11 @@
-import type { AssessmentResult, CreateActionRequest } from "@aquaresilience/shared";
+import type { AssessmentInput, AssessmentResult, CreateActionRequest } from "@aquaresilience/shared";
+import { formatLitres } from "./format";
+import type { DataOrigin } from "./inventory";
 import type { OperationalStatus, SuggestedAction } from "./statuses";
 
 type NamedResource = { name: string; operationalStatus: OperationalStatus };
 
-/**
- * Locally generated suggestions from the shared AQ-002 result. Nothing here is persisted:
- * the Notion-backed action API (AQ-006) is not connected to this frontend yet.
- */
+/** Locally generated suggestions from the shared AQ-002 result. Only saved when the user chooses to. */
 export function suggestActions(
   resources: NamedResource[],
   result: AssessmentResult,
@@ -78,10 +77,7 @@ export function suggestActions(
   return actions;
 }
 
-/**
- * Integration point for AQ-006: the body for `POST /api/actions` (shared CreateActionRequest).
- * Not called yet; wire it to a real API client once the action API is merged and reachable.
- */
+/** The body for `POST /api/actions` (shared CreateActionRequest); the server assigns the ID. */
 export function toCreateActionRequest(action: SuggestedAction, scenario?: string): CreateActionRequest {
   return {
     title: action.title,
@@ -90,6 +86,28 @@ export function toCreateActionRequest(action: SuggestedAction, scenario?: string
     status: "Not started",
     ...(scenario ? { scenario } : {}),
   };
+}
+
+const ORIGIN_TEXT: Record<DataOrigin, string> = {
+  "simulated-sample": "Simulated sample",
+  "partly-simulated": "Simulated sample with edits",
+  manual: "Manually entered figures",
+};
+const countFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** Saved with an action so a stored record keeps its data origin and is not read as a measurement. */
+export function actionScenario(origin: DataOrigin, input: AssessmentInput, result: AssessmentResult): string {
+  const outcome =
+    result.status === "shortage"
+      ? `projected shortage ${formatLitres(result.projectedDeficitLitres)}`
+      : result.status === "covered"
+        ? "covered"
+        : "no demand";
+  return (
+    `${ORIGIN_TEXT[origin]}: ${countFormat.format(input.population)} people, ` +
+    `${countFormat.format(input.litresPerPersonPerDay)} L per person per day, ${input.planningDays}-day plan, ` +
+    `${outcome}. Planning estimate, not a measurement.`
+  );
 }
 
 function listNames(resources: { name: string }[]): string {

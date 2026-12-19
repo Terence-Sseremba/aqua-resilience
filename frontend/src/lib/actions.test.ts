@@ -1,6 +1,6 @@
 import { assessReadiness } from "@aquaresilience/shared";
 import { describe, expect, it } from "vitest";
-import { suggestActions, toCreateActionRequest } from "./actions";
+import { actionScenario, suggestActions, toCreateActionRequest } from "./actions";
 
 const base = { population: 420, litresPerPersonPerDay: 20, planningDays: 7 };
 
@@ -42,5 +42,27 @@ describe("toCreateActionRequest", () => {
       status: "Not started",
     });
     expect(toCreateActionRequest(action, "Simulated sample")).toMatchObject({ scenario: "Simulated sample" });
+  });
+});
+
+describe("actionScenario", () => {
+  const sample = {
+    ...base,
+    resources: [
+      { id: "a", name: "Borehole", usableLitres: 40_000, operational: true },
+      { id: "b", name: "Tank", usableLitres: 12_000, operational: true },
+      { id: "c", name: "River", usableLitres: 25_000, operational: false },
+    ],
+  };
+
+  it("records the data origin and states that the figures are planning estimates", () => {
+    expect(actionScenario("simulated-sample", sample, assessReadiness(sample))).toBe(
+      "Simulated sample: 420 people, 20 L per person per day, 7-day plan, projected shortage 6,800 L. Planning estimate, not a measurement.",
+    );
+    expect(actionScenario("partly-simulated", sample, assessReadiness(sample))).toMatch(/^Simulated sample with edits: /);
+    const zero = { ...sample, population: 0 };
+    expect(actionScenario("manual", zero, assessReadiness(zero))).toBe(
+      "Manually entered figures: 0 people, 20 L per person per day, 7-day plan, no demand. Planning estimate, not a measurement.",
+    );
   });
 });

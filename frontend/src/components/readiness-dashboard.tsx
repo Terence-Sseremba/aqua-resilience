@@ -1,9 +1,11 @@
 import type { AssessmentInput, AssessmentResult } from "@aquaresilience/shared";
 import { CircleAlert, CircleCheck } from "lucide-react";
-import { suggestActions } from "../lib/actions";
+import { actionScenario, suggestActions, toCreateActionRequest } from "../lib/actions";
 import { daysLabel, formatDays, formatLitres, litresLabel } from "../lib/format";
 import { originLabel, type DataOrigin, type FieldErrors, type ResourceDraft } from "../lib/inventory";
 import { STATUS_LABELS } from "../lib/statuses";
+import type { ActionPersistence } from "../lib/use-action-persistence";
+import { SaveSuggestion } from "./action-persistence";
 
 type ReadinessDashboardProps = {
   origin: DataOrigin;
@@ -14,6 +16,7 @@ type ReadinessDashboardProps = {
   resources: ResourceDraft[];
   errors: FieldErrors;
   revealErrors: boolean;
+  persistence: ActionPersistence;
 };
 
 export function ReadinessDashboard({
@@ -23,6 +26,7 @@ export function ReadinessDashboard({
   resources,
   errors,
   revealErrors,
+  persistence,
 }: ReadinessDashboardProps) {
   const statusById = new Map(resources.map((resource) => [resource.id, resource.operationalStatus]));
   const actions =
@@ -35,6 +39,7 @@ export function ReadinessDashboard({
           result,
         )
       : [];
+  const scenario = input && result ? actionScenario(origin, input, result) : undefined;
   const noDemand = result?.status === "no-demand";
 
   return (
@@ -142,7 +147,8 @@ export function ReadinessDashboard({
         {actions.length > 0 ? (
           <>
             <p className="text-xs text-muted-foreground">
-              Suggestions only. They are not saved to Notion yet.
+              Suggestions only. Nothing is saved until you choose Save action. A saved action records
+              where these figures came from.
             </p>
             <ul className="space-y-3">
               {actions.map((action) => (
@@ -150,6 +156,11 @@ export function ReadinessDashboard({
                   <p className="text-sm font-medium">{action.title}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{action.detail}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{action.priority} priority</p>
+                  <SaveSuggestion
+                    title={action.title}
+                    request={toCreateActionRequest(action, scenario)}
+                    persistence={persistence}
+                  />
                 </li>
               ))}
             </ul>

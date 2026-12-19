@@ -1,5 +1,6 @@
 import { Droplets, Moon, Sun } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { SavedActions } from "./action-persistence";
 import { InventoryForm } from "./inventory-form";
 import { ReadinessDashboard, statusTitle } from "./readiness-dashboard";
 import { Button } from "./ui/button";
@@ -13,6 +14,7 @@ import {
   simulatedSample,
   type AssessmentDraft,
 } from "../lib/inventory";
+import { useActionPersistence } from "../lib/use-action-persistence";
 
 export function AssessmentApp() {
   const [draft, setDraft] = useState<AssessmentDraft>(emptyDraft);
@@ -22,6 +24,7 @@ export function AssessmentApp() {
   // Single pass through the shared AQ-002 validator and engine per draft change.
   const parsed = useMemo(() => assessDraft(draft), [draft]);
   const origin = dataOrigin(draft);
+  const persistence = useActionPersistence();
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -108,9 +111,11 @@ export function AssessmentApp() {
               resources={draft.resources}
               errors={parsed.errors}
               revealErrors={revealErrors}
+              persistence={persistence}
             />
           </div>
         </div>
+        <SavedActions persistence={persistence} />
       </main>
 
     </div>
