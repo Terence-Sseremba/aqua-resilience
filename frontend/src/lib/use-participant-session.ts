@@ -12,7 +12,7 @@ export function useParticipantSession() {
     window.addEventListener("focus", refresh);
     window.addEventListener("pageshow", refresh);
     document.addEventListener("visibilitychange", refresh);
-    const interval = window.setInterval(refresh, 60000);
+    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void session.refresh(false); }, 60000);
     return () => {
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("focus", refresh);

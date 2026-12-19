@@ -63,7 +63,7 @@ export async function routeActions(request: IncomingMessage, response: ServerRes
       sendSuccess(response, 200, { action: toActionJson(action) });
     }
   } catch (error) {
-    const mapped = mapError(error);
+    const mapped = mapError(options.isAuthorized && !options.isAuthorized() ? new AuthorizationRequiredError() : error);
     if (mapped.status >= 500 || mapped.status === 429) options.log("[actions] failed: " + mapped.logCode);
     sendFailure(response, mapped);
   }

@@ -77,11 +77,19 @@ export function createParticipantSession(fetchImpl: FetchLike = (url, init) => f
     clearTimeout(expiry);
     expiry = setTimeout(() => void refresh(), Math.max(0, session.expiresAt - Date.now()));
   }
-  function refresh(): Promise<void> {
+  function refresh(hidePrivate = true): Promise<void> {
     if (signedOut) return Promise.resolve();
-    if (check) return check;
+    const mustHide = hidePrivate || !active || active.session.expiresAt <= Date.now();
+    if (check) {
+      // A foreground or expiry check supersedes a background probe which may
+      // have used the previous participant cookie. Never restore its result.
+      if (!mustHide || state.phase !== "authorized") return check;
+      generation++;
+      checkAbort?.abort();
+      check = undefined;
+    }
     const ticket = generation;
-    publish({ phase: "checking", persistence: null });
+    if (mustHide) publish({ phase: "checking", persistence: null });
     const abort = new AbortController();
     checkAbort = abort;
     const task = (async () => {

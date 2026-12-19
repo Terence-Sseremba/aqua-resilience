@@ -7,6 +7,7 @@ import { createAuth } from "./auth.js";
 import { validateStaticRoot } from "./static.js";
 import { listen, TEST_PAGE_ID } from "../routes/test-support.js";
 import type { NotionAdapter } from "../notion/adapter.js";
+import { NotionActionNotFoundError } from "../notion/errors.js";
 import type { PersistedPreparednessAction } from "@aquaresilience/shared";
 
 describe("production access boundary", () => {
@@ -110,7 +111,7 @@ it("rechecks participant authorization after reading a delayed mutation body", a
   }
 });
 
-it("does not disclose a private provider response after the admitted session is revoked", async () => {
+it.each([false, true])("does not disclose a private provider response after revocation (provider failure: %s)", async (providerFailure) => {
   const origin = "https://prototype.example.test";
   const auth = createAuth({ origin, clientId: "fake-client", clientSecret: "fake-secret", allowedIds: new Set(["42"]),
     fetch: async url => url === "https://github.com/login/oauth/access_token"
@@ -122,7 +123,10 @@ it("does not disclose a private provider response after the admitted session is 
   const getAdapter = () => ({ listActions: async () => {
     began(); await deferred;
     return { actions: [{ id: TEST_PAGE_ID, title: "PRIVATE SYNTHETIC RECORD", description: "", priority: "High", status: "Not started" }], nextCursor: null };
-  } } as NotionAdapter);
+  }, getAction: async () => {
+    began(); await deferred;
+    throw new NotionActionNotFoundError("PRIVATE SYNTHETIC ERROR");
+  }, createAction: async () => { throw new Error("Unexpected create"); }, updateAction: async () => { throw new Error("Unexpected update"); } } as NotionAdapter);
   const server = createApp({ auth, getAdapter });
   try {
     const base = await listen(server);
@@ -131,13 +135,15 @@ it("does not disclose a private provider response after the admitted session is 
     const tx = login.headers.getSetCookie()[0]!.split(";")[0]!;
     const callback = await fetch(base + "/auth/callback?code=synthetic&state=" + state, { redirect: "manual", headers: { cookie: tx } });
     const cookie = callback.headers.getSetCookie().find(value => value.startsWith("__Host-aq-session="))!.split(";")[0]!;
-    const pending = fetch(base + "/api/actions", { headers: { cookie } });
+    const pending = fetch(base + "/api/actions" + (providerFailure ? "/" + TEST_PAGE_ID : ""), { headers: { cookie } });
     await started;
     auth.revoke("42");
     release();
     const response = await pending;
     expect(response.status).toBe(401);
-    expect(await response.text()).not.toContain("PRIVATE SYNTHETIC RECORD");
+    const text = await response.text();
+    expect(text).not.toContain("PRIVATE SYNTHETIC RECORD");
+    expect(text).not.toContain("NOT_FOUND");
   } finally {
     release();
     server.closeAllConnections();

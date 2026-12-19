@@ -3,9 +3,10 @@ import { loadServerEnvironment, parseServerPort } from "./env.js";
 
 let port: number;
 let options: Parameters<typeof createApp>[0];
-const production = process.env.NODE_ENV === "production";
+let production = process.env.NODE_ENV === "production";
 try {
   loadServerEnvironment();
+  production = process.env.NODE_ENV === "production";
   port = parseServerPort(process.env.PORT);
   if (production) {
     if (!process.env.PORT || port === 0) throw new Error("Invalid production port.");
