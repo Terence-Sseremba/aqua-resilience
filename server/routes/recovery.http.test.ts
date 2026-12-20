@@ -76,7 +76,7 @@ describe("AQ-R02 approved API recovery", () => {
     ["GET", "/api/actions/not-an-id", undefined, 422],
   ] as const)("validates %s %s before configuration", async (method, route, body, expected) => {
     let adapterRequests = 0;
-    const server = createApp({ getAdapter: () => { adapterRequests++; throw new Error("Configuration must not be requested"); }, log: () => {} });
+    const server = createApp({ trustedLocalAccess: true, getAdapter: () => { adapterRequests++; throw new Error("Configuration must not be requested"); }, log: () => {} });
     const baseUrl = await listen(server);
     try {
       const response = await call(baseUrl, method, route, body);
@@ -96,7 +96,7 @@ describe("AQ-R02 approved API recovery", () => {
   });
   it.each([new NotionRequestError("SYNTHETIC_PRIVATE_DETAIL"), Object.assign(new Error("SYNTHETIC_PRIVATE_DETAIL"), { name: "SYNTHETIC_PRIVATE_DETAIL", stack: "SYNTHETIC_PRIVATE_DETAIL" })])("logs fixed codes without provider messages, paths, names or stacks", async error => {
     const logs: string[] = [];
-    const server = createApp({ getAdapter: () => { throw error; }, log: line => logs.push(line) });
+    const server = createApp({ trustedLocalAccess: true, getAdapter: () => { throw error; }, log: line => logs.push(line) });
     const baseUrl = await listen(server);
     try {
       const response = await call(baseUrl, "GET", "/api/actions?private=SYNTHETIC_PRIVATE_DETAIL");

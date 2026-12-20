@@ -1,0 +1,31 @@
+[
+  {
+    "viewport": 1440,
+    "publicProviderCalls": 0,
+    "unapprovedProviderCalls": 0,
+    "approvedProviderCalls": 8,
+    "createCalls": 1,
+    "updateCalls": 1,
+    "delayedLogout": "PASS",
+    "historyRevalidation": "PASS",
+    "keyboardSignIn": "PASS"
+  },
+  {
+    "viewport": 375,
+    "publicProviderCalls": 0,
+    "unapprovedProviderCalls": 0,
+    "approvedProviderCalls": 8,
+    "createCalls": 1,
+    "updateCalls": 1,
+    "delayedLogout": "PASS",
+    "historyRevalidation": "PASS",
+    "keyboardSignIn": "PASS"
+  },
+  {
+    "authorizationLoss": "PASS",
+    "expiry": "PASS",
+    "revocation": "PASS",
+    "switch": "PASS",
+    "queuedProviderCallsAfterRevocation": 0
+  }
+]

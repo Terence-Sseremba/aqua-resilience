@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 
-const server = createApp();
+const server = createApp({ trustedLocalAccess: true });
 let baseUrl: string;
 
 beforeAll(async () => {

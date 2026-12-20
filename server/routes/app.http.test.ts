@@ -440,7 +440,7 @@ describe("failures from Notion", () => {
     let attempts = 0
     const logLines: string[] = []
     const client = makeFakeClient({ query: async () => queryPage() })
-    const server = createApp({
+    const server = createApp({ trustedLocalAccess: true,
       getAdapter: () => {
         attempts += 1
         if (attempts === 1) {

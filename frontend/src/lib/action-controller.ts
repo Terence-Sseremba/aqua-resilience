@@ -60,6 +60,7 @@ export function createActionController(api: ActionApi) {
   let state: ActionPersistenceState = { list: { phase: "idle", actions: [], revision: 0 }, submissions: {}, updates: {} };
   const listeners = new Set<() => void>();
   let listRequest: Promise<void> | null = null;
+  let disposed = false;
 
   function set(next: ActionPersistenceState) {
     state = next;
@@ -67,11 +68,12 @@ export function createActionController(api: ActionApi) {
   }
 
   function retrieve(fresh: boolean, next: ActionPersistenceState = state): Promise<void> {
+    if (disposed) return Promise.resolve();
     if (listRequest && !fresh) return listRequest;
     // This ticket identifies a client request, not the freshness of a server record.
     const ticket = state.list.revision + 1;
     const request = api.listActions().then((result) => {
-      if (ticket !== state.list.revision) return;
+      if (disposed || ticket !== state.list.revision) return;
       listRequest = null;
       if (result.ok) {
         const updates = Object.fromEntries(Object.entries(state.updates).filter(([, update]) => update.phase !== "confirmed"));
@@ -88,12 +90,13 @@ export function createActionController(api: ActionApi) {
   async function saveAction(request: CreateActionRequest, options: { acknowledgement?: string } = {}): Promise<void> {
     const key = submissionKey(request);
     const current = state.submissions[key];
-    if (state.list.phase !== "loaded" || current?.phase === "pending" || current?.phase === "saved") return;
+    if (disposed || state.list.phase !== "loaded" || current?.phase === "pending" || current?.phase === "saved") return;
     const decision = duplicateAcknowledgement(request, state);
     if (decision !== undefined && options.acknowledgement !== decision) return;
 
     set({ ...state, submissions: { ...state.submissions, [key]: { phase: "pending" } } });
     const result = await api.createAction(request);
+    if (disposed) return;
     if (result.ok) {
       void retrieve(true, {
         ...state,
@@ -109,12 +112,13 @@ export function createActionController(api: ActionApi) {
 
   async function updateStatus(id: string, status: ActionStatus): Promise<void> {
     const action = state.list.actions.find((candidate) => sameActionId(candidate.id, id));
-    if (!action || action.status === status) return;
+    if (disposed || !action || action.status === status) return;
     const current = state.updates[action.id];
     if (current?.phase === "pending" || current?.phase === "confirmed") return;
 
     set({ ...state, updates: { ...state.updates, [action.id]: { phase: "pending", status } } });
     const result = await api.updateActionStatus(action.id, status);
+    if (disposed) return;
     if (result.ok) {
       void retrieve(true, {
         ...state,
@@ -128,6 +132,12 @@ export function createActionController(api: ActionApi) {
   }
 
   return {
+    dispose() {
+      disposed = true;
+      listRequest = null;
+      set({ list: { phase: "idle", actions: [], revision: state.list.revision + 1 }, submissions: {}, updates: {} });
+      listeners.clear();
+    },
     getState: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);

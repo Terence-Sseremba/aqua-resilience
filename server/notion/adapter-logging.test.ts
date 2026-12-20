@@ -27,7 +27,7 @@ describe("installed Notion SDK offline failure logging", () => {
     const adapter = createNotionAdapter({ config, clientOptions: { fetch: offlineFetch, retry: false, logLevel } })
     const translatedErrors: unknown[] = []
     const routeLines: string[] = []
-    const server = createApp({
+    const server = createApp({ trustedLocalAccess: true,
       getAdapter: () => ({ ...adapter, getAction: async id => {
         try { return await adapter.getAction(id) }
         catch (error) { translatedErrors.push(error); throw error }

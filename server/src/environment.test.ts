@@ -27,6 +27,7 @@ async function launch(mode: "source" | "compiled", envFile: string | "directory"
   else if (envFile !== undefined) await writeFile(join(serverRoot, ".env"), envFile);
   const env: NodeJS.ProcessEnv = { ...process.env, NOTION_TOKEN: "", NOTION_DATA_SOURCE_ID: "" };
   delete env.PORT;
+  delete env.NODE_ENV;
   delete env.AQ_R02_SYNTHETIC_MARKER;
   if (port !== undefined) env.PORT = port;
   const entry = join(entryDir, mode === "source" ? "index.ts" : "index.js");
@@ -59,6 +60,12 @@ describe.each(["source", "compiled"] as const)("AQ-R04 %s startup with synthetic
   it("accepts comments, export, empty values and multiline quotes", async () => {
     const result = await launch(mode, '# synthetic fixture\nexport PORT=0 # ephemeral\nEMPTY=\nAQ_R02_SYNTHETIC_MARKER="first\nsecond" # comment\n');
     expect(result.body).toEqual({ marker: "first\nsecond" });
+  });
+  it("honors production mode supplied through server/.env and fails closed on invalid production configuration", async () => {
+    const result = await launch(mode, "NODE_ENV=production\nPORT=0\n");
+    expect(result.code).toBe(1);
+    expect(result.url).toBeUndefined();
+    expect(result.stderr).toContain("invalid production configuration");
   });
   it("allows a missing environment file", async () => {
     expect((await launch(mode, undefined, "0")).url).toBeDefined();
