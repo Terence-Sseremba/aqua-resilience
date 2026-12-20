@@ -133,3 +133,88 @@
     @apply font-sans;
   }
 }
+
+/* The native modal makes the background inert. A clipped spotlight leaves the
+   actual target visible without turning it into a second interactive surface. */
+[data-tour-target] {
+  scroll-margin-top: 24px;
+}
+
+.product-tour {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  overflow: hidden;
+}
+
+.product-tour::backdrop {
+  background: transparent;
+}
+
+.product-tour-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 65%);
+}
+
+.product-tour-spotlight {
+  position: fixed;
+  border: 2px solid var(--foreground);
+  border-radius: 8px;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 65%), 0 0 0 2px var(--background);
+  pointer-events: none;
+}
+
+.product-tour-card {
+  position: fixed;
+  left: 50%;
+  width: min(30rem, calc(100% - 24px));
+  transform: translateX(-50%);
+  max-height: min(55dvh, 28rem);
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 8px 36px rgb(0 0 0 / 24%);
+}
+
+.product-tour-top { top: 12px; }
+.product-tour-bottom { bottom: 12px; }
+.product-tour-welcome {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: calc(100dvh - 24px);
+}
+
+.product-tour-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--muted);
+  color: var(--primary);
+}
+
+.product-tour-progress::-webkit-progress-bar { background: var(--muted); }
+.product-tour-progress::-webkit-progress-value { background: var(--primary); }
+.product-tour-progress::-moz-progress-bar { background: var(--primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .product-tour *, .product-tour *::before, .product-tour *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

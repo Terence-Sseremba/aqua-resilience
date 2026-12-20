@@ -2,6 +2,7 @@ import { Droplets, Moon, Sun } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { SavedActions } from "./action-persistence";
 import { InventoryForm } from "./inventory-form";
+import { ProductTour } from "./product-tour";
 import { ReadinessDashboard, statusTitle } from "./readiness-dashboard";
 import { Button } from "./ui/button";
 import { formatDays } from "../lib/format";
@@ -51,7 +52,7 @@ export function AssessmentApp() {
   return (
     <div className="flex min-h-full flex-col">
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 md:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-6">
           <div className="flex items-center gap-3">
             <Droplets className="size-6 text-foreground" aria-hidden="true" />
             <div>
@@ -59,16 +60,19 @@ export function AssessmentApp() {
               <p className="text-xs text-muted-foreground">Community water planning</p>
             </div>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="touch"
-            aria-pressed={dark}
-            onClick={() => setDark((value) => !value)}
-          >
-            {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-            {dark ? "Light" : "Dark"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <ProductTour />
+            <Button
+              type="button"
+              variant="outline"
+              size="touch"
+              aria-pressed={dark}
+              onClick={() => setDark((value) => !value)}
+            >
+              {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+              {dark ? "Light" : "Dark"}
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -116,26 +120,28 @@ export function AssessmentApp() {
             />
           </div>
         </div>
-        {persistence ? (
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-sm text-muted-foreground">Approved participant</p>
-            <Button type="button" variant="outline" onClick={() => void participant.logout()}>Sign out</Button>
-          </div>
-        ) : null}
-        {persistence ? <SavedActions persistence={persistence} /> : (
-          <section className="mt-10 space-y-3" aria-labelledby="saved-actions-title">
-            <h2 id="saved-actions-title" className="text-xl font-semibold tracking-tight">Saved actions</h2>
-            <p className="text-sm text-muted-foreground">Saving and viewing the shared preparedness action list is available to approved participants.</p>
-            {participant.state.phase === "checking" ? <p role="status">Checking participant access…</p> : (
-              <>
-                {new URLSearchParams(window.location.search).get("auth") === "denied" ? <p role="alert">Sign-in was not authorized. Only approved participant accounts can access saved actions.</p> : null}
-                {participant.state.phase === "unavailable" ? <p role="status">Participant sign-in is temporarily unavailable. You can continue exploring the demonstration.</p> : null}
-                {participant.state.phase === "logout-failed" ? <p role="alert">Private records were cleared, but server sign-out could not be confirmed. Clear cookies for this site or sign in again to retry.</p> : null}
-                <a href="/auth/login" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">Sign in with GitHub</a>
-              </>
-            )}
-          </section>
-        )}
+        <div data-tour-target="saved">
+          {persistence ? (
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm text-muted-foreground">Approved participant</p>
+              <Button type="button" variant="outline" onClick={() => void participant.logout()}>Sign out</Button>
+            </div>
+          ) : null}
+          {persistence ? <SavedActions persistence={persistence} /> : (
+            <section className="mt-10 space-y-3" aria-labelledby="saved-actions-title">
+              <h2 id="saved-actions-title" className="text-xl font-semibold tracking-tight">Saved actions</h2>
+              <p className="text-sm text-muted-foreground">Saving and viewing the shared preparedness action list is available to approved participants.</p>
+              {participant.state.phase === "checking" ? <p role="status">Checking participant access…</p> : (
+                <>
+                  {new URLSearchParams(window.location.search).get("auth") === "denied" ? <p role="alert">Sign-in was not authorized. Only approved participant accounts can access saved actions.</p> : null}
+                  {participant.state.phase === "unavailable" ? <p role="status">Participant sign-in is temporarily unavailable. You can continue exploring the demonstration.</p> : null}
+                  {participant.state.phase === "logout-failed" ? <p role="alert">Private records were cleared, but server sign-out could not be confirmed. Clear cookies for this site or sign in again to retry.</p> : null}
+                  <a href="/auth/login" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">Sign in with GitHub</a>
+                </>
+              )}
+            </section>
+          )}
+        </div>
       </main>
 
     </div>
