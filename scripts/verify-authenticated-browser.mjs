@@ -112,7 +112,7 @@ async function verifyTour(b, width, f) {
   const progress = step => "document.querySelector('dialog progress')?.value === " + step;
   const snapshot = "Array.from(document.querySelectorAll('form input, form select')).map(el => [el.id, el.value, el.checked])";
   const bounds = "(()=>{const r=document.querySelector('.product-tour-card').getBoundingClientRect();return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight})()";
-  const targets = ["sample","planning","inventory","readiness","recommendations","saved"];
+  const targets = ["sample","planning","inventory","readiness","recommendations","saved","ussd"];
   const aligned = step => `(()=>{
     const target=document.querySelector('[data-tour-target="${targets[step-1]}"]');
     const spotlight=document.querySelector('.product-tour-spotlight');
@@ -174,7 +174,7 @@ async function verifyTour(b, width, f) {
   await b.cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
   await b.cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
   assert(await b.evaluate("document.activeElement.textContent.trim() === 'Skip tutorial'"), "Forward tab wraps");
-  for (let step=2;step<=6;step++) {
+  for (let step=2;step<=7;step++) {
     await b.button("Next");
     await expectStep(step);
     if(step===3) { await b.button("Back"); await expectStep(2); await b.button("Next"); await expectStep(3); }
@@ -225,6 +225,8 @@ async function verifyTour(b, width, f) {
   await resizeDuringStep(5,alternateWidth,alternateHeight,"recommendations-"+width+"-to-"+alternateWidth);
   await resizeDuringStep(5,width,width===1440?1000:812,"recommendations-"+alternateWidth+"-to-"+width+"-return");
   await b.button("Next"); await expectStep(6);
+  await b.button("Next"); await expectStep(7);
+  await b.screenshot("tour-ussd-dark-"+width);
   await b.cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
   await b.cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
   await b.wait("!("+open+")","Escape dismisses");
@@ -269,11 +271,42 @@ async function verifyTour(b, width, f) {
   assert(!b.network.some(r=>r.path.startsWith("/api/actions") || r.path==="/auth/login"));
 }
 
+async function verifyUssd(b, width, f) {
+  const message = text => `document.querySelector('[data-ussd-message]').textContent.includes(${JSON.stringify(text)})`;
+  async function choose(number) {
+    await b.evaluate(`Array.from(document.querySelectorAll('#ussd-demonstration button')).find(el=>el.textContent.trim()===${JSON.stringify(String(number))}).click()`);
+    await b.button("Send");
+  }
+  const before = f.count();
+  await b.click('a[href="#ussd-demonstration"]');
+  await b.wait(message("AquaResilience Farmer"),"USSD main menu");
+  await b.checkLayout();
+  await b.screenshot("ussd-menu-"+width,"#ussd-demonstration");
+  await choose(9);
+  await b.wait(b.has("Choose a number from 1 to 2"),"invalid option stays in menu");
+  await choose(1); await b.wait(message("Select your region"),"region menu");
+  await choose(1); await b.wait(message("Which crop"),"crop menu");
+  await choose(1); await b.wait(message("How reliable"),"water access menu");
+  await choose(1); await b.wait(message("GOOD PREPAREDNESS"),"completed planting journey");
+  await b.screenshot("ussd-assessment-"+width,"#ussd-demonstration");
+  await b.button("Restart USSD session"); await b.wait(message("AquaResilience Farmer"),"session restarted");
+  await choose(2); await b.wait(message("Water preparedness"),"water guidance menu");
+  await choose(3); await b.wait(message("backup source"),"water guidance result");
+  await b.button("Dark");
+  await b.screenshot("ussd-guidance-dark-"+width,"#ussd-demonstration");
+  await b.checkLayout();
+  await b.button("Light");
+  await b.button("Restart USSD session");
+  assert.equal(f.count(),before);
+  assert.equal(f.oauthCalls(),0);
+}
+
 for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
   const f=await fixture(port);
   try{
     await browserSession(f,width,height,async b=>{
       await verifyTour(b,width,f);
+      await verifyUssd(b,width,f);
       await b.sample();await b.checkLayout();
       assert.equal(f.count(),0);assert(!b.network.some(r=>r.path.startsWith("/api/actions")));
       await b.screenshot("public-"+width);
@@ -288,6 +321,8 @@ for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
       for(let step=1;step<6;step++) { await b.wait("document.querySelector('dialog progress')?.value === "+step,"authorized tour");await b.button("Next"); }
       await b.wait("document.querySelector('dialog progress')?.value === 6","authorized saved-actions tour");
       await b.screenshot("tour-authorized-"+width);
+      await b.button("Next");
+      await b.wait("document.querySelector('dialog progress')?.value === 7","authorized USSD tour");
       await b.button("Finish");
       assert.deepEqual(await b.evaluate("Array.from(document.querySelectorAll('form input, form select')).map(el=>[el.id,el.value,el.checked])"),authorizedInputs);
       assert.equal(f.client.createCalls.length+f.client.updateCalls.length,mutationsBefore);
@@ -306,7 +341,7 @@ for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
       assert(await b.evaluate(b.has("6.2")));await b.cdp("Page.navigate",{url:f.base+"/?history=1"});await b.wait("location.search===\"?history=1\" && document.body?.innerText.includes(\"Sign in with GitHub\")","history destination");const history=await b.cdp("Page.getNavigationHistory");await b.cdp("Page.navigateToHistoryEntry",{entryId:history.entries[history.currentIndex-1].id});await b.wait(b.has("Sign in with GitHub"),"history restoration");assert(!await b.evaluate(b.has(seedTitle)));
       const before=f.count();const oauth=f.oauthCalls();await b.login(43);await b.wait(b.has("Sign-in was not authorized"),"unapproved sign-in");assert.equal(f.oauthCalls()-oauth,2);assert.equal(f.count(),before);assert(!await b.evaluate(b.has(seedTitle)));await b.sample();
       await b.screenshot("denied-"+width,"#saved-actions-title");
-      summary.push({viewport:width,tour:"PASS",tourResponsiveSpotlight:"PASS",tourRecommendationsAccuracy:"PASS",tourStorageFallback:"PASS",tourInputPreservation:"PASS",tourAuthenticationRedirect:"PASS",tourKeyboard:"PASS",tourAccessibilityTree:"PASS",tourReducedMotion:"PASS",publicProviderCalls:0,unapprovedProviderCalls:0,approvedProviderCalls:f.count(),createCalls:f.client.createCalls.length,updateCalls:f.client.updateCalls.length,delayedLogout:"PASS",historyRevalidation:"PASS",keyboardSignIn:"PASS"});
+      summary.push({viewport:width,ussd:"PASS",tour:"PASS",tourResponsiveSpotlight:"PASS",tourRecommendationsAccuracy:"PASS",tourStorageFallback:"PASS",tourInputPreservation:"PASS",tourAuthenticationRedirect:"PASS",tourKeyboard:"PASS",tourAccessibilityTree:"PASS",tourReducedMotion:"PASS",publicProviderCalls:0,unapprovedProviderCalls:0,approvedProviderCalls:f.count(),createCalls:f.client.createCalls.length,updateCalls:f.client.updateCalls.length,delayedLogout:"PASS",historyRevalidation:"PASS",keyboardSignIn:"PASS"});
     });
   }finally{await f.close();}
 }

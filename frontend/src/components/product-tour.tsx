@@ -34,6 +34,11 @@ const steps = [
     title: "Saved actions and participant access",
     description: "Approved participants can sign in with GitHub to save, review and update shared actions. Everyone can explore the public planning demonstration.",
   },
+  {
+    target: "ussd",
+    title: "USSD demonstration",
+    description: "Try the phone-style numbered menus to explore crop planting and water preparedness in Uganda. The assessment uses simulated environmental information, so check local conditions before planting.",
+  },
 ] as const;
 
 function firstVisit(): boolean {

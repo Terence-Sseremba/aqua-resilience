@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SavedActions } from "./action-persistence";
 import { InventoryForm } from "./inventory-form";
 import { ProductTour } from "./product-tour";
+import { UssdDemonstration } from "./ussd-demonstration";
 import { ReadinessDashboard, statusTitle } from "./readiness-dashboard";
 import { Button } from "./ui/button";
 import { formatDays } from "../lib/format";
@@ -84,6 +85,7 @@ export function AssessmentApp() {
             measurement, a sensor reading, or a forecast.
           </p>
           <p className="mt-2 text-sm">Source of these numbers: {originLabel(origin)}.</p>
+          <a href="#ussd-demonstration" data-tour-target="ussd" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-4 text-sm font-medium">Try the USSD demonstration</a>
           <p className="mt-3 flex items-baseline justify-between gap-3 text-sm font-medium lg:hidden">
             <span>
               {liveStatus ? statusTitle(liveStatus) : "Readiness is waiting"}
@@ -142,6 +144,7 @@ export function AssessmentApp() {
             </section>
           )}
         </div>
+        <UssdDemonstration />
       </main>
 
     </div>
