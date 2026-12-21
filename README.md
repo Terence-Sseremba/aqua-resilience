@@ -16,6 +16,7 @@ See the [prototype closure and engineering handoff](docs/PROTOTYPE-CLOSURE.md) f
 - **Production Security and Secure Deployment** introduced protected participant access and deployed the public demonstration to Render.
 - **Interactive User Onboarding** added the guided tour and verified the final deployment.
 - **Prototype Closure and Contributor Handoff** documents the accepted prototype and the boundaries of future work.
+- **Farmer USSD Demonstration** integrates the contributor-developed numbered-menu journey into the browser prototype.
 
 The [milestone history](docs/PROTOTYPE-CLOSURE.md#2-completed-milestone-history) links each theme to its original engineering assignments, pull requests and acceptance evidence.
 
@@ -26,6 +27,7 @@ The [milestone history](docs/PROTOTYPE-CLOSURE.md#2-completed-milestone-history)
 - Review suggested preparedness actions when the complete assessment is valid.
 - Explore the demonstration without an account. Approved participants can sign in with GitHub, save selected suggestions, view the shared action list and change saved-action status.
 - Use the responsive layout, light or dark theme and keyboard-accessible controls.
+- Try the USSD demonstration from the public planning page to explore crop planting and water preparedness in Uganda.
 
 Operational and limited sources contribute their entered usable litres. Offline sources contribute zero. Daily demand is population multiplied by litres per person per day, planning demand is daily demand multiplied by planning days, and shortfall is the positive difference between demand and supply. Coverage is unavailable when daily demand is zero. The shared validator rejects invalid inputs and non-finite calculations.
 
@@ -33,7 +35,7 @@ The sample models 420 people using 20 litres per person per day over seven days.
 
 ## Interactive onboarding
 
-A first-visit welcome offers a six-step guided tour:
+A first-visit welcome offers a seven-step guided tour:
 
 1. **Simulated sample** explains the optional example and that loading it replaces the current inputs.
 2. **Planning figures** explains population, daily usage and the planning period.
@@ -41,8 +43,17 @@ A first-visit welcome offers a six-step guided tour:
 4. **Readiness dashboard** shows how to interpret demand, coverage and shortfall.
 5. **Preparedness recommendations** explains why the overall assessment must be valid before suggestions appear.
 6. **Saved actions and participant access** explains the public demonstration and approved participant sign-in.
+7. **USSD demonstration** introduces the floating USSD launcher, simulated dialing and farmer journey.
 
 The tour highlights the actual interface, supports Back, Next, Skip tutorial and Finish, and keeps keyboard focus inside the modal. It adapts to viewport changes and reduced-motion preferences. Dismissal is remembered in browser local storage when available. Use **Take a tour** to replay it. The tour itself does not modify assessment inputs, save records or sign anyone in.
+
+## Farmer USSD demonstration
+
+Select the floating **USSD demo** button and dial the explicitly simulated code `*000#` in the browser. Enter a menu number using the keypad or keyboard, then select Send. The planting journey asks for a Ugandan region, crop, recent rainfall observation and water availability. Other crop and Describe options accept bounded text. The water preparedness journey provides guidance based on water availability, and About this service explains the simulation. Invalid choices leave the active menu available for retry. Closing the simulator keeps the session and planning figures, while Restart USSD session clears answers and returns to the simulated dialer.
+
+The original contribution was developed by [kaksv](https://github.com/kaksv) in [aqua-resilience-ussd, revision 7fdfc03](https://github.com/Terence-Sseremba/aqua-resilience-ussd/tree/7fdfc03a59044b7c1405b34412246e05ccb41c17). The project lead confirmed permission to adapt and reuse it under the project's MIT license. The TypeScript adaptation retains the synthetic rainfall thresholds and water-access scoring, with clear outcome, reason, next action and simulation limitation. Recent rainfall observations are recorded separately from the existing synthetic score. Custom crops, uncertain observations and written context receive an insufficient-information outcome with their answers preserved.
+
+This simulation uses illustrative rainfall and crop-demand information. It requires no telephone number, carrier connection or provider data. Its outputs have no verified planting-forecast status. The menu and assessment modules run in the browser independently of the community water readiness calculation and authenticated action workflow.
 
 ## Architecture and technology
 

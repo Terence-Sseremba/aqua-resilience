@@ -1,0 +1,248 @@
+[
+  {
+    "viewport": 1440,
+    "customKeyboard": "FAIL",
+    "checks": [
+      {
+        "label": "crop: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "crop: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "crop: newline validation",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "crop: blank and repeated Enter",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "crop: excessive input rejected",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "crop: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "crop: Enter submits exactly once and moves focus",
+        "pass": false,
+        "submissions": 0,
+        "screen": "Enter the name of your crop",
+        "value": "Matooke\n\n",
+        "error": null
+      },
+      {
+        "label": "rainfall: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "rainfall: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "rainfall: newline validation",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "rainfall: blank and repeated Enter",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "rainfall: excessive input rejected",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "rainfall: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "rainfall: Enter submits exactly once and moves focus",
+        "pass": false,
+        "submissions": 0,
+        "screen": "Describe the rainfall you have noticed",
+        "value": "Two short showers\n\n",
+        "error": null
+      },
+      {
+        "label": "water: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "water: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "water: newline validation",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "water: blank and repeated Enter",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "water: excessive input rejected",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "water: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "water: Enter submits exactly once and moves focus",
+        "pass": false,
+        "submissions": 0,
+        "screen": "Describe your water access",
+        "value": "Shared tank often empty\n\n",
+        "error": null
+      }
+    ],
+    "onscreen": "PASS",
+    "providerCalls": 0,
+    "oauthCalls": 0
+  },
+  {
+    "viewport": 375,
+    "customKeyboard": "FAIL",
+    "checks": [
+      {
+        "label": "crop: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "crop: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "crop: newline validation",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "crop: blank and repeated Enter",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "crop: excessive input rejected",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "crop: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "crop: Enter submits exactly once and moves focus",
+        "pass": false,
+        "submissions": 0,
+        "screen": "Enter the name of your crop",
+        "value": "Matooke\n\n",
+        "error": null
+      },
+      {
+        "label": "rainfall: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "rainfall: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "rainfall: newline validation",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "rainfall: blank and repeated Enter",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "rainfall: excessive input rejected",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "rainfall: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "rainfall: Enter submits exactly once and moves focus",
+        "pass": false,
+        "submissions": 0,
+        "screen": "Describe the rainfall you have noticed",
+        "value": "Two short showers\n\n",
+        "error": null
+      },
+      {
+        "label": "water: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "water: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "water: newline validation",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "water: blank and repeated Enter",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "water: excessive input rejected",
+        "pass": false,
+        "submissions": 0,
+        "error": null
+      },
+      {
+        "label": "water: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "water: Enter submits exactly once and moves focus",
+        "pass": false,
+        "submissions": 0,
+        "screen": "Describe your water access",
+        "value": "Shared tank often empty\n\n",
+        "error": null
+      }
+    ],
+    "onscreen": "PASS",
+    "providerCalls": 0,
+    "oauthCalls": 0
+  }
+]

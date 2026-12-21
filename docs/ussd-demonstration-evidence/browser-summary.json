@@ -1,0 +1,51 @@
+[
+  {
+    "viewport": 1440,
+    "ussd": "PASS",
+    "tour": "PASS",
+    "tourResponsiveSpotlight": "PASS",
+    "tourRecommendationsAccuracy": "PASS",
+    "tourStorageFallback": "PASS",
+    "tourInputPreservation": "PASS",
+    "tourAuthenticationRedirect": "PASS",
+    "tourKeyboard": "PASS",
+    "tourAccessibilityTree": "PASS",
+    "tourReducedMotion": "PASS",
+    "publicProviderCalls": 0,
+    "unapprovedProviderCalls": 0,
+    "approvedProviderCalls": 8,
+    "createCalls": 1,
+    "updateCalls": 1,
+    "delayedLogout": "PASS",
+    "historyRevalidation": "PASS",
+    "keyboardSignIn": "PASS"
+  },
+  {
+    "viewport": 375,
+    "ussd": "PASS",
+    "tour": "PASS",
+    "tourResponsiveSpotlight": "PASS",
+    "tourRecommendationsAccuracy": "PASS",
+    "tourStorageFallback": "PASS",
+    "tourInputPreservation": "PASS",
+    "tourAuthenticationRedirect": "PASS",
+    "tourKeyboard": "PASS",
+    "tourAccessibilityTree": "PASS",
+    "tourReducedMotion": "PASS",
+    "publicProviderCalls": 0,
+    "unapprovedProviderCalls": 0,
+    "approvedProviderCalls": 8,
+    "createCalls": 1,
+    "updateCalls": 1,
+    "delayedLogout": "PASS",
+    "historyRevalidation": "PASS",
+    "keyboardSignIn": "PASS"
+  },
+  {
+    "authorizationLoss": "PASS",
+    "expiry": "PASS",
+    "revocation": "PASS",
+    "switch": "PASS",
+    "queuedProviderCallsAfterRevocation": 0
+  }
+]

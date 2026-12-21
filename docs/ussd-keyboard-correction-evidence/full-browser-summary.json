@@ -1,0 +1,307 @@
+[
+  {
+    "viewport": 1440,
+    "customKeyboard": "PASS",
+    "checks": [
+      {
+        "label": "crop: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "crop: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "crop: newline validation",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-60 characters of plain text."
+      },
+      {
+        "label": "crop: blank and repeated Enter",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-60 characters of plain text."
+      },
+      {
+        "label": "crop: excessive input rejected",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-60 characters of plain text."
+      },
+      {
+        "label": "crop: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "crop: Enter submits exactly once and moves focus",
+        "pass": true,
+        "submissions": 1,
+        "screen": "What rainfall have you noticed recently?",
+        "value": "",
+        "error": null
+      },
+      {
+        "label": "rainfall: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "rainfall: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "rainfall: newline validation",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "rainfall: blank and repeated Enter",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "rainfall: excessive input rejected",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "rainfall: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "rainfall: Enter submits exactly once and moves focus",
+        "pass": true,
+        "submissions": 1,
+        "screen": "How reliable is your water access?",
+        "value": "",
+        "error": null
+      },
+      {
+        "label": "water: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "water: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "water: newline validation",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "water: blank and repeated Enter",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "water: excessive input rejected",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "water: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "water: Enter submits exactly once and moves focus",
+        "pass": true,
+        "submissions": 1,
+        "screen": "Outcome: Insufficient information\n\nReason: The example cannot assess a custom crop, uncertain observations or written descriptions.\n\nNext action: Check whether the soil is still wet or has dried out and ask a local agricultural extension worker before planting.\n\nSimulation limitation: Uses simulated information. This is not a verified planting forecast.\n\nYour answers\nRegion: Eastern\nCrop: Matooke\nRainfall: Two short showers\nWater access: Shared tank often empty",
+        "error": null
+      }
+    ],
+    "onscreen": "PASS",
+    "providerCalls": 0,
+    "oauthCalls": 0
+  },
+  {
+    "viewport": 1440,
+    "ussd": "PASS",
+    "ussdNetwork": {
+      "sessionProbes": 1,
+      "revalidationEvents": [
+        "focus"
+      ]
+    },
+    "tour": "PASS",
+    "tourResponsiveSpotlight": "PASS",
+    "tourRecommendationsAccuracy": "PASS",
+    "tourStorageFallback": "PASS",
+    "tourInputPreservation": "PASS",
+    "tourAuthenticationRedirect": "PASS",
+    "tourKeyboard": "PASS",
+    "tourAccessibilityTree": "PASS",
+    "tourReducedMotion": "PASS",
+    "publicProviderCalls": 0,
+    "unapprovedProviderCalls": 0,
+    "approvedProviderCalls": 8,
+    "createCalls": 1,
+    "updateCalls": 1,
+    "delayedLogout": "PASS",
+    "historyRevalidation": "PASS",
+    "keyboardSignIn": "PASS"
+  },
+  {
+    "viewport": 375,
+    "customKeyboard": "PASS",
+    "checks": [
+      {
+        "label": "crop: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "crop: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "crop: newline validation",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-60 characters of plain text."
+      },
+      {
+        "label": "crop: blank and repeated Enter",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-60 characters of plain text."
+      },
+      {
+        "label": "crop: excessive input rejected",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-60 characters of plain text."
+      },
+      {
+        "label": "crop: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "crop: Enter submits exactly once and moves focus",
+        "pass": true,
+        "submissions": 1,
+        "screen": "What rainfall have you noticed recently?",
+        "value": "",
+        "error": null
+      },
+      {
+        "label": "rainfall: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "rainfall: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "rainfall: newline validation",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "rainfall: blank and repeated Enter",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "rainfall: excessive input rejected",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "rainfall: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "rainfall: Enter submits exactly once and moves focus",
+        "pass": true,
+        "submissions": 1,
+        "screen": "How reliable is your water access?",
+        "value": "",
+        "error": null
+      },
+      {
+        "label": "water: Space inserts text",
+        "pass": true
+      },
+      {
+        "label": "water: Shift+Enter inserts newline",
+        "pass": true
+      },
+      {
+        "label": "water: newline validation",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "water: blank and repeated Enter",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "water: excessive input rejected",
+        "pass": true,
+        "submissions": 1,
+        "error": "Enter 1-120 characters of plain text."
+      },
+      {
+        "label": "water: composition Enter does not submit",
+        "pass": true
+      },
+      {
+        "label": "water: Enter submits exactly once and moves focus",
+        "pass": true,
+        "submissions": 1,
+        "screen": "Outcome: Insufficient information\n\nReason: The example cannot assess a custom crop, uncertain observations or written descriptions.\n\nNext action: Check whether the soil is still wet or has dried out and ask a local agricultural extension worker before planting.\n\nSimulation limitation: Uses simulated information. This is not a verified planting forecast.\n\nYour answers\nRegion: Eastern\nCrop: Matooke\nRainfall: Two short showers\nWater access: Shared tank often empty",
+        "error": null
+      }
+    ],
+    "onscreen": "PASS",
+    "providerCalls": 0,
+    "oauthCalls": 0
+  },
+  {
+    "viewport": 375,
+    "ussd": "PASS",
+    "ussdNetwork": {
+      "sessionProbes": 1,
+      "revalidationEvents": [
+        "focus"
+      ]
+    },
+    "tour": "PASS",
+    "tourResponsiveSpotlight": "PASS",
+    "tourRecommendationsAccuracy": "PASS",
+    "tourStorageFallback": "PASS",
+    "tourInputPreservation": "PASS",
+    "tourAuthenticationRedirect": "PASS",
+    "tourKeyboard": "PASS",
+    "tourAccessibilityTree": "PASS",
+    "tourReducedMotion": "PASS",
+    "publicProviderCalls": 0,
+    "unapprovedProviderCalls": 0,
+    "approvedProviderCalls": 8,
+    "createCalls": 1,
+    "updateCalls": 1,
+    "delayedLogout": "PASS",
+    "historyRevalidation": "PASS",
+    "keyboardSignIn": "PASS"
+  },
+  {
+    "authorizationLoss": "PASS",
+    "expiry": "PASS",
+    "revocation": "PASS",
+    "switch": "PASS",
+    "queuedProviderCallsAfterRevocation": 0
+  }
+]

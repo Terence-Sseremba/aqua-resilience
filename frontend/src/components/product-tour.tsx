@@ -34,6 +34,11 @@ const steps = [
     title: "Saved actions and participant access",
     description: "Approved participants can sign in with GitHub to save, review and update shared actions. Everyone can explore the public planning demonstration.",
   },
+  {
+    target: "ussd",
+    title: "USSD demonstration",
+    description: "Open the floating USSD demo button, dial the example code and use the keypad or type answers. Explore planting and water preparedness using simulated information. Close the simulator to return to your planning figures.",
+  },
 ] as const;
 
 function firstVisit(): boolean {
