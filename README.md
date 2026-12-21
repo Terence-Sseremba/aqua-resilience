@@ -8,6 +8,17 @@ The demonstration uses a simulated sample or manually entered planning figures. 
 
 See the [prototype closure and engineering handoff](docs/PROTOTYPE-CLOSURE.md) for the accepted revision, verification evidence and outstanding work.
 
+## How the prototype was built
+
+- **Repository Foundation and Water Planning** established shared contracts, readiness calculations and the public assessment interface.
+- **Repository Recovery and Local Integration** restored reliable backend behavior and connected the frontend to the API.
+- **Action Persistence and Live Integration** connected the action workflow to Notion and verified persistence across sessions.
+- **Production Security and Secure Deployment** introduced protected participant access and deployed the public demonstration to Render.
+- **Interactive User Onboarding** added the guided tour and verified the final deployment.
+- **Prototype Closure and Contributor Handoff** documents the accepted prototype and the boundaries of future work.
+
+The [milestone history](docs/PROTOTYPE-CLOSURE.md#2-completed-milestone-history) links each theme to its original engineering assignments, pull requests and acceptance evidence.
+
 ## What you can do
 
 - Enter a population, daily litres per person, planning period and water inventory. Add, edit or remove sources and mark them operational, limited or offline.

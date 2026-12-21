@@ -4,7 +4,7 @@
 - **Accepted production and main revision:** `96f8a21f0daa4c93421ec65dcbb2e929cc649194`
 - **Public prototype:** [https://aqua-resilience.onrender.com](https://aqua-resilience.onrender.com)
 - **Repository:** [Terence-Sseremba/aqua-resilience](https://github.com/Terence-Sseremba/aqua-resilience)
-- **Closure record:** AQ-R08, 21 December 2026.
+- **Closure record:** Prototype Closure and Contributor Handoff (AQ-R08), 21 December 2026.
 
 ## 1. Prototype objectives and delivered scope
 
@@ -22,29 +22,22 @@ All water results derive from simulated or manually entered planning inputs. The
 
 ## 2. Completed milestone history
 
-The public repository history records the implemented milestones. Earlier documents describe the state at their own milestone, including then-outstanding work.
+The milestones are grouped by what they delivered, with original assignment identifiers kept as historical references. Earlier records describe the state of the prototype at the time, including then-outstanding work.
 
-| Milestone | Completed scope and evidence |
-| --- | --- |
-| AQ-001 | Monorepo foundation, shared contracts, startup and CI ([PR #7](https://github.com/Terence-Sseremba/aqua-resilience/pull/7)). |
-| AQ-002 | Shared readiness calculation and validation ([PR #9](https://github.com/Terence-Sseremba/aqua-resilience/pull/9)). |
-| AQ-003/004 | Water inventory and readiness dashboard ([PR #11](https://github.com/Terence-Sseremba/aqua-resilience/pull/11)). |
-| AQ-005/006 | Server-side Notion integration and preparedness action API ([PR #6](https://github.com/Terence-Sseremba/aqua-resilience/pull/6), [PR #8](https://github.com/Terence-Sseremba/aqua-resilience/pull/8)). |
-| AQ-R02/R04 | API contract recovery, backend startup, verification-helper correction and safe SDK diagnostics ([PR #12](https://github.com/Terence-Sseremba/aqua-resilience/pull/12)). |
-| AQ-R05B/C | Integrated frontend/backend recovery, development proxy, action persistence and reliability safeguards ([PR #13](https://github.com/Terence-Sseremba/aqua-resilience/pull/13), [PR #14](https://github.com/Terence-Sseremba/aqua-resilience/pull/14)). |
-| AQ-R06 | Live Notion and complete assessment/persistence acceptance on the integrated revision. See section 4. |
-| AQ-R07C | Secure public prototype and independent corrections ([PR #15](https://github.com/Terence-Sseremba/aqua-resilience/pull/15), [offline acceptance evidence](aq-r07c.1-evidence/README.md)). |
-| AQ-R07D/E | Initial secure Render deployment and read-only production participant acceptance. See section 5. |
-| AQ-R07F | Interactive onboarding, independent correction review and accepted publication ([PR #16](https://github.com/Terence-Sseremba/aqua-resilience/pull/16)). |
-| AQ-R07S.1 | Verified PR merge ancestry, exact candidate tree and fast-forward synchronization; sequential post-merge local verification. |
-| AQ-R07G | Final onboarding deployment and read-only production acceptance. See section 5. |
-| AQ-R08 | Repository documentation and formal handoff for project lead review. |
+| Milestone | Completed scope and evidence | Historical assignments |
+| --- | --- | --- |
+| Repository Foundation and Water Planning | Monorepo foundation, shared contracts, startup and CI ([PR #7](https://github.com/Terence-Sseremba/aqua-resilience/pull/7)), readiness calculation and validation ([PR #9](https://github.com/Terence-Sseremba/aqua-resilience/pull/9)), water inventory and readiness dashboard ([PR #11](https://github.com/Terence-Sseremba/aqua-resilience/pull/11)). | AQ-001, AQ-002, AQ-003, AQ-004 |
+| Repository Recovery and Local Integration | API contract recovery, backend startup, verification-helper correction and safe SDK diagnostics ([PR #12](https://github.com/Terence-Sseremba/aqua-resilience/pull/12)), followed by integrated frontend/backend recovery and the development proxy ([PR #13](https://github.com/Terence-Sseremba/aqua-resilience/pull/13)). | AQ-R02, AQ-R04, AQ-R05B |
+| Action Persistence and Live Integration | Server-side Notion integration and preparedness action API ([PR #6](https://github.com/Terence-Sseremba/aqua-resilience/pull/6), [PR #8](https://github.com/Terence-Sseremba/aqua-resilience/pull/8)), action persistence UI and reliability safeguards ([PR #14](https://github.com/Terence-Sseremba/aqua-resilience/pull/14)), and live Notion acceptance of the full assessment and persistence workflow (section 4). | AQ-005, AQ-006, AQ-R05C, AQ-R06 |
+| Production Security and Secure Deployment | Secure public prototype and independent corrections ([PR #15](https://github.com/Terence-Sseremba/aqua-resilience/pull/15), [offline acceptance evidence](aq-r07c.1-evidence/README.md)), initial secure Render deployment and read-only production participant acceptance (section 5). | AQ-R07C, AQ-R07D, AQ-R07E |
+| Interactive User Onboarding | Six-step tour, independent correction review and accepted publication ([PR #16](https://github.com/Terence-Sseremba/aqua-resilience/pull/16)), verified merge ancestry, exact candidate tree, fast-forward synchronization, sequential post-merge validation and final read-only onboarding deployment acceptance (section 5). | AQ-R07F, AQ-R07S.1, AQ-R07G |
+| Prototype Closure and Contributor Handoff | Repository documentation and formal handoff for project lead review. | AQ-R08 |
 
 The accepted onboarding implementation commit is `5c5f5f907619db758a5dba2b128c98519e01493d`. PR #16 merged it with the previous secure main `dc10eb37b78c2b6b75cbb4e331c90ea0cbc003c3`, producing `96f8a21f0daa4c93421ec65dcbb2e929cc649194`. Verification confirmed both parents and the exact accepted candidate tree `12c951dfa4b008edd290fb1ae61e10265c7b06e8`.
 
 ## 3. Local, automated and independent acceptance
 
-The approved validation runtime is Node.js 26.15.1 and npm 11.21.3. Retained AQ-R07S.1 verification ran sequentially on the exact merged main revision, using the rebuilt production assets.
+The approved validation runtime is Node.js 26.15.1 and npm 11.21.3. Post-merge synchronization and validation (AQ-R07S.1) ran sequentially on the exact merged main revision, using the rebuilt production assets.
 
 | Verification | Result and scope |
 | --- | --- |
@@ -54,19 +47,19 @@ The approved validation runtime is Node.js 26.15.1 and npm 11.21.3. Retained AQ-
 | Compiled offline production verification | PASS, including public and participant boundaries, fake identity exchange and Notion operations, both PATCH forms and logout. |
 | Focused headless Chrome smoke | PASS, six tour steps and 12 resize transitions between 375px and 1440px. Spotlight overlap, target visibility, card bounds, focus, scrolling stability, navigation and valid/invalid assessment scenarios passed. Zero real provider or OAuth calls. |
 
-Earlier AQ-R07F.3 independent review passed both correction findings: responsive target positioning and the recommendations validity explanation. Its complete Chrome acceptance at 375px and 1440px covered tour behavior, keyboard interaction, accessibility tree, reduced motion, storage fallback and authentication/persistence flows using synthetic participants and a fake provider. The test runtime discrepancy (Node 26.14.0) was resolved at AQ-R07F.4 and AQ-R07S.1 with the approved runtime. The accepted bytes were preserved through publication and merge.
+Independent onboarding correction review (AQ-R07F.3) passed both findings on responsive target positioning and the recommendations validity explanation. Its complete Chrome acceptance at 375px and 1440px covered tour behavior, keyboard interaction, accessibility tree, reduced motion, storage fallback and authentication/persistence flows using synthetic participants and a fake provider. The test runtime discrepancy (Node 26.14.0) was resolved during controlled candidate publication (AQ-R07F.4) and post-merge synchronization (AQ-R07S.1) with the approved runtime. The accepted bytes were preserved through publication and merge.
 
 GitHub Actions evidence:
 
 - [Foundation CI #26](https://github.com/Terence-Sseremba/aqua-resilience/actions/runs/50676809448) passed on the accepted feature push.
 - [Foundation CI #27](https://github.com/Terence-Sseremba/aqua-resilience/actions/runs/50735229961) passed for PR #16 on synthetic merge checkout `b773c165e5597a80c5f067fdf14b38cd1bddf0a7`, with the previous main and onboarding candidate as parents. It verified dependency installation, type checking, 424 tests and build.
-- Foundation CI does not trigger on main pushes, so no exact post-merge CI run was triggered. The local AQ-R07S.1 checks establish validation on the actual merged SHA.
+- Foundation CI does not trigger on main pushes, so no exact post-merge CI run was triggered. The local post-merge validation checks (AQ-R07S.1) establish verification on the actual merged SHA.
 
 The [secure prototype offline acceptance record](aq-r07c.1-evidence/README.md) also documents independent review corrections, actual browser testing with synthetic accounts, startup checks and the two passing npm audits at that milestone. An audit result is tied to its execution date and dependency set.
 
 ## 4. Live Notion integration evidence (AQ-R06)
 
-The project lead supplied a sanitized summary of the historical AQ-R06B.2, AQ-R06C, AQ-R06D.1 and AQ-R06D.2 engineering reports. The accepted live integration revision was `c561f9d09f045b0eecfa5195b6a50ef84951841c`.
+The project lead supplied a sanitized summary of the historical live Notion and assessment workflow acceptance reports (AQ-R06B.2, AQ-R06C, AQ-R06D.1 and AQ-R06D.2). The accepted live integration revision was `c561f9d09f045b0eecfa5195b6a50ef84951841c`.
 
 | Historical live acceptance check | Reported result |
 | --- | --- |
@@ -80,13 +73,13 @@ The project lead supplied a sanitized summary of the historical AQ-R06B.2, AQ-R0
 
 Two explicitly synthetic acceptance records were retained, both with final status Done. No unauthorized mutations or credential disclosures were reported. These findings establish historical live integration acceptance at that revision, including controlled mutations in the approved acceptance environment. They do not establish that production writes were tested.
 
-The original local artifacts were not independently inspected during AQ-R08. The sanitized summary is attributed to the project lead and the historical reports. The repository omits private record contents, account IDs, provider identifiers, credentials and private engineering evidence. No live Notion request was repeated for this closure.
+The original local artifacts were not independently inspected during prototype closure (AQ-R08). The sanitized summary is attributed to the project lead and the historical reports. The repository omits private record contents, account IDs, provider identifiers, credentials and private engineering evidence. No live Notion request was repeated for this closure.
 
 ## 5. Deployment and production evidence
 
 The accepted production revision is the merged onboarding revision `96f8a21f0daa4c93421ec65dcbb2e929cc649194`. The project lead supplied sanitized historical production acceptance results from earlier ChatGPT-observed engineering verification. The private Render deployment records remain in the engineering continuity record.
 
-### Initial secure deployment (AQ-R07D/E)
+### Initial secure deployment (AQ-R07D and AQ-R07E)
 
 Revision `dc10eb37b78c2b6b75cbb4e331c90ea0cbc003c3`.
 
@@ -98,11 +91,11 @@ Revision `96f8a21f0daa4c93421ec65dcbb2e929cc649194`.
 
 Reported PASS results include production deployment, public health, all six live onboarding steps, navigation, replay, dismissal, input preservation, public readiness calculations and blocked anonymous saved-action API access. The final deployment acceptance was read-only. Authenticated live Notion retrieval was verified on the previous production revision and was not repeated following the onboarding redeployment.
 
-### Independent AQ-R08 public HTTP observation
+### Independent public HTTP observation (Prototype Closure, AQ-R08)
 
 On 21 December 2026, anonymous HTTPS GET requests to the public page, `/api/health` and `/api/ready` each returned HTTP 200. Health returned `ok`, readiness returned `ready`, the home page served asset names matching the accepted local production build, and CSP and HSTS headers were present.
 
-These are independently observed public HTTP results. The accepted production SHA and historical deployment/participant acceptance results remain attributed to the project lead's supplied evidence. Asset names and public health responses do not establish a server commit SHA, provider connectivity or authenticated access. No live OAuth, Notion request, production mutation, deployment or exact mobile production browser test was conducted during AQ-R08.
+These are independently observed public HTTP results. The accepted production SHA and historical deployment/participant acceptance results remain attributed to the project lead's supplied evidence. Asset names and public health responses do not establish a server commit SHA, provider connectivity or authenticated access. No live OAuth, Notion request, production mutation, deployment or exact mobile production browser test was conducted during prototype closure (AQ-R08).
 
 ## 6. Production security and authentication decisions
 
@@ -126,7 +119,7 @@ The production readiness endpoint verifies configuration and assets, not live pr
 | Final production revision | Fresh authenticated live Notion retrieval was not repeated after onboarding deployment. Production mutations, non-allowlisted live OAuth testing and exact mobile production acceptance remain outstanding. |
 | Broader acceptance | Sustained load, operational scaling, accessibility across all devices and assistive technologies, domain validity and community impact require further evidence. |
 
-Do not infer production mutations from AQ-R06, live non-allowlisted OAuth denial from synthetic tests, or exact mobile production acceptance from local viewport testing. Further live-provider tests, participant-account tests and deployment changes require specific project lead approval.
+Do not infer production mutations from the earlier live Notion acceptance (AQ-R06), live non-allowlisted OAuth denial from synthetic tests, or exact mobile production acceptance from local viewport testing. Further live-provider tests, participant-account tests and deployment changes require specific project lead approval.
 
 ## 8. Contributor continuity and handoff
 
