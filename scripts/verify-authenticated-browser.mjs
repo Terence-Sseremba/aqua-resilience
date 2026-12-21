@@ -24,6 +24,7 @@ const seedId = "22222222-2222-2222-2222-222222222222";
 const createdId = "33333333-3333-3333-3333-333333333333";
 const seedTitle = "Synthetic private fixture";
 const summary = [];
+const keyboardOnly = process.argv.includes("--custom-keyboard-only");
 function text(items){return items?.map(i=>i.text?.content??i.plain_text??"").join("")??"";}
 async function fixture(port) {
   const base = "http://127.0.0.1:" + port;
@@ -386,12 +387,92 @@ async function verifyUssd(b, width, f) {
   assert(operations.length<=revalidationEvents.length,"Unexpected session probes outside existing revalidation events");
   return {sessionProbes:operations.length,revalidationEvents};
 }
+async function verifyCustomKeyboard(b, width, f) {
+  const checks=[];
+  const snapshot=()=>b.evaluate(`(()=>{const d=document.getElementById('ussd-demonstration'),el=document.getElementById('ussd-choice');return {screen:d.querySelector('[data-ussd-message]').textContent,value:el?.value,error:d.querySelector('[role=alert]')?.textContent??null,submits:window.ussdSubmissions,focus:document.activeElement?.id||document.activeElement?.hasAttribute('data-ussd-message')}})()`);
+  const record=(label,pass,observed={})=>checks.push({label,pass,...observed});
+  const contains=(state,part)=>state.screen.includes(part);
+  async function fill(value){
+    await b.evaluate("(()=>{const el=document.getElementById('ussd-choice');el.focus();el.select()})()");
+    if(value) await b.cdp("Input.insertText",{text:value});
+    else {await b.cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Backspace",code:"Backspace",windowsVirtualKeyCode:8});await b.cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Backspace",code:"Backspace",windowsVirtualKeyCode:8});}
+    assert.equal((await snapshot()).value,value,"Browser text entry");
+  }
+  async function keyDown(key,code,virtualKey,text,modifiers=0,autoRepeat=false){
+    await b.cdp("Input.dispatchKeyEvent",{type:"keyDown",key,code,windowsVirtualKeyCode:virtualKey,nativeVirtualKeyCode:virtualKey,text,unmodifiedText:text,modifiers,autoRepeat});
+  }
+  async function keyUp(key,code,virtualKey,modifiers=0){await b.cdp("Input.dispatchKeyEvent",{type:"keyUp",key,code,windowsVirtualKeyCode:virtualKey,nativeVirtualKeyCode:virtualKey,modifiers});}
+  async function enter(modifiers=0){await keyDown("Enter","Enter",13,"\r",modifiers);await keyUp("Enter","Enter",13,modifiers);}
+  async function press(label,selector="#ussd-demonstration button"){
+    const point=await b.evaluate(`(()=>{const el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).find(el=>el.textContent.trim()===${JSON.stringify(label)});el.scrollIntoView({block:'center',inline:'nearest'});const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))}})()`);
+    assert(point.hit,`Control ${label} is blocked`);
+    if(width===375){await b.cdp("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:point.x,y:point.y}]});await b.cdp("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});}
+    else {await b.cdp("Input.dispatchMouseEvent",{type:"mousePressed",x:point.x,y:point.y,button:"left",clickCount:1});await b.cdp("Input.dispatchMouseEvent",{type:"mouseReleased",x:point.x,y:point.y,button:"left",clickCount:1});}
+  }
+  async function number(value,target){
+    await fill(value);const before=await snapshot();await enter();const after=await snapshot();
+    assert(contains(after,target)&&after.submits===before.submits+1,`Single numeric/dial submission ${target}`);
+  }
+  async function custom(label,value,target,limit){
+    await fill("Two");const beforeSpace=await snapshot();await keyDown(" ","Space",32," ");await keyUp(" ","Space",32);let after=await snapshot();
+    record(`${label}: Space inserts text`,after.value==="Two "&&after.submits===beforeSpace.submits);
+    await fill(value);const beforeShift=await snapshot();await enter(8);after=await snapshot();
+    record(`${label}: Shift+Enter inserts newline`,after.value===value+"\n"&&after.submits===beforeShift.submits);
+    // The existing validator rejects control characters including newlines; do not bypass it.
+    const beforeNewline=await snapshot();await enter();after=await snapshot();
+    record(`${label}: newline validation`,after.submits===beforeNewline.submits+1&&after.screen===beforeNewline.screen&&Boolean(after.error),{submissions:after.submits-beforeNewline.submits,error:after.error});
+    await fill("");const beforeBlank=await snapshot();await keyDown("Enter","Enter",13,"\r");
+    await keyDown("Enter","Enter",13,"\r",0,true);await keyDown("Enter","Enter",13,"\r",0,true);await keyUp("Enter","Enter",13);after=await snapshot();
+    record(`${label}: blank and repeated Enter`,after.submits===beforeBlank.submits+1&&after.screen===beforeBlank.screen&&Boolean(after.error)&&after.focus==="ussd-choice",{submissions:after.submits-beforeBlank.submits,error:after.error});
+    await fill("x".repeat(limit+1));const beforeExcess=await snapshot();await enter();after=await snapshot();
+    record(`${label}: excessive input rejected`,after.submits===beforeExcess.submits+1&&after.screen===beforeExcess.screen&&Boolean(after.error),{submissions:after.submits-beforeExcess.submits,error:after.error});
+    await fill(value);const beforeComposition=await snapshot();
+    const compositionDefault=await b.evaluate(`(()=>{const el=document.getElementById('ussd-choice');return el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,cancelable:true,isComposing:true}))})()`);
+    const legacyCompositionDefault=await b.evaluate(`(()=>{const el=document.getElementById('ussd-choice');return el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:229,bubbles:true,cancelable:true}))})()`);
+    after=await snapshot();record(`${label}: composition Enter does not submit`,compositionDefault&&legacyCompositionDefault&&after.submits===beforeComposition.submits&&after.value===value);
+    const before=await snapshot();await keyDown("Enter","Enter",13,"\r");await keyDown("Enter","Enter",13,"\r",0,true);await keyUp("Enter","Enter",13);after=await snapshot();
+    const pass=contains(after,target)&&after.submits===before.submits+1&&after.focus===true;
+    record(`${label}: Enter submits exactly once and moves focus`,pass,{submissions:after.submits-before.submits,screen:after.screen,value:after.value,error:after.error});
+    if(!pass){await b.screenshot(`keyboard-failure-${label}-${width}`);await fill(value);await press("Send");assert(contains(await snapshot(),target));}
+  }
+  if(width===375) await b.cdp("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+  await b.wait(b.has("Sign in with GitHub"),"public session settled");
+  const before=f.count(),oauth=f.oauthCalls();
+  await b.evaluate("window.ussdSubmissions=0;document.addEventListener('submit',e=>{if(e.target.closest('#ussd-demonstration'))window.ussdSubmissions++},true)");
+  await press("USSD demo","[data-tour-target=ussd]");await number("*000#","AquaResilience Farmer");
+  await number("1","Select your region");await number("2","Which crop");await number("7","Enter the name");
+  await custom("crop","Matooke","rainfall",60);await number("5","Describe the rainfall");
+  await custom("rainfall","Two short showers","How reliable",120);await number("5","Describe your water access");
+  await custom("water","Shared tank often empty","Insufficient information",120);
+  let result=await snapshot(); for(const value of ["Matooke","Two short showers","Shared tank often empty"])assert(contains(result,value));
+  await b.screenshot(`keyboard-result-${width}`);
+  // Run the same journey with the onscreen controls; at 375px use CDP touch events.
+  await press("Restart USSD session");for(const digit of ["*","0","0","0","#"])await press(digit);await press("Dial");
+  for(const digit of ["1","2","7"]){await press(digit);await press("Send");}
+  for(const [value,target] of [["Matooke","rainfall"],["Two short showers","How reliable"],["Shared tank often empty","Insufficient information"]]){
+    await fill(value);const before=await snapshot();await press("Send");const after=await snapshot();assert(contains(after,target)&&after.submits===before.submits+1,`Onscreen submit ${target}`);
+    if(!contains(after,"Insufficient information")){await press("5");await press("Send");}
+  }
+  result=await snapshot();for(const value of ["Matooke","Two short showers","Shared tank often empty"])assert(contains(result,value));
+  await b.screenshot(`onscreen-result-${width}`);await press("Restart USSD session");await press("Close");
+  assert.equal(f.count(),before);assert.equal(f.oauthCalls(),oauth);
+  assert(!b.network.some(r=>r.path.startsWith("/api/actions")||r.path==="/auth/login"));
+  if(width===375) await b.cdp("Emulation.setTouchEmulationEnabled",{enabled:false});
+  return {viewport:width,customKeyboard:checks.every(c=>c.pass)?"PASS":"FAIL",checks,onscreen:"PASS",providerCalls:0,oauthCalls:0};
+}
 for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
   const f=await fixture(port);
   try{
     await browserSession(f,width,height,async b=>{
+      if(keyboardOnly){
+        await b.wait("!!document.querySelector('dialog.product-tour[open]')","welcome");
+        await b.button("Skip tutorial");
+        summary.push(await verifyCustomKeyboard(b,width,f));
+        return;
+      }
       await verifyTour(b,width,f);
       const ussdNetwork=await verifyUssd(b,width,f);
+      summary.push(await verifyCustomKeyboard(b,width,f));
       await b.sample();await b.checkLayout();
       assert.equal(f.count(),0);assert(!b.network.some(r=>r.path.startsWith("/api/actions")));
       await b.screenshot("public-"+width);
@@ -430,6 +511,7 @@ for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
     });
   }finally{await f.close();}
 }
+if(!keyboardOnly){
 const f=await fixture(43131);
 try{
   await browserSession(f,1440,1000,async b=>{
@@ -452,5 +534,7 @@ try{
     summary.push({authorizationLoss:"PASS",expiry:"PASS",revocation:"PASS",switch:"PASS",queuedProviderCallsAfterRevocation:0});
   });
 }finally{await f.close();}
+}
 await writeFile(join(evidence,"browser-summary.json"),JSON.stringify(summary,null,2)+"\n");
 console.log(JSON.stringify(summary,null,2));
+assert(summary.every(item=>item.customKeyboard!=="FAIL"),"Custom response keyboard regression failed");

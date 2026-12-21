@@ -53,6 +53,13 @@ export function UssdDemonstration() {
     if (!next.error) setChoice("");
   }
 
+  function submitCustomResponse(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    event.preventDefault();
+    // Use the same form submission as Send, without adding a second submission for held keys.
+    if (!event.repeat) event.currentTarget.form?.requestSubmit();
+  }
+
   return (
     <>
       <Button ref={launcher} type="button" size="touch" data-tour-target="ussd" aria-haspopup="dialog" aria-controls="ussd-demonstration" aria-expanded={open} className="ussd-launcher shadow-lg" onClick={openSimulator}>
@@ -77,7 +84,7 @@ export function UssdDemonstration() {
                 <form className="mt-3 space-y-2" onSubmit={event => { event.preventDefault(); send(); }}>
                   <label htmlFor="ussd-choice" className="block text-xs font-medium">{dialing ? "Simulated service code" : textEntry ? "Your answer" : "Enter menu number"}</label>
                   {textEntry ? (
-                    <textarea id="ussd-choice" rows={3} maxLength={maxLength + 1} value={choice} onChange={event => setChoice(event.target.value)} aria-describedby="ussd-character-count" aria-invalid={Boolean(session.error)} className="w-full resize-y rounded-lg border border-input bg-background p-2 text-base focus-visible:ring-2 focus-visible:ring-ring" />
+                    <textarea id="ussd-choice" rows={3} maxLength={maxLength + 1} value={choice} onChange={event => setChoice(event.target.value)} onKeyDown={submitCustomResponse} aria-describedby="ussd-character-count" aria-invalid={Boolean(session.error)} className="w-full resize-y rounded-lg border border-input bg-background p-2 text-base focus-visible:ring-2 focus-visible:ring-ring" />
                   ) : (
                     <input id="ussd-choice" type="text" inputMode={dialing ? "text" : "numeric"} autoComplete="off" maxLength={maxLength + 1} value={choice} onChange={event => setChoice(event.target.value)} aria-invalid={Boolean(session.error)} className="h-11 w-full rounded-lg border border-input bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring" />
                   )}
