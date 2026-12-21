@@ -158,7 +158,7 @@ Keep credentials and private identifiers in an approved server-side secret store
 
 The approved production service is a single Render Web Service that serves compiled React assets and the Node API on the same HTTPS origin. The production listener binds to `0.0.0.0` on the Render-provided port. Startup validates required configuration and compiled static assets before accepting requests.
 
-Build command: `npm ci && npm run build`
+Build command: `node --version && npm --version && test "$(node --version)" = v26.15.1 && test "$(npm --version)" = 11.21.3 && npm ci --include=dev && npm run build`
 
 Start command: `npm run start:server`
 

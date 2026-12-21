@@ -1,7 +1,7 @@
 # AquaResilience prototype closure and engineering handoff
 
 - **Status:** Prototype stabilization complete for the approved scope.
-- **Accepted production and main revision:** `96f8a21f0daa4c93421ec65dcbb2e929cc649194`
+- **Accepted production implementation revision:** `96f8a21f0daa4c93421ec65dcbb2e929cc649194`
 - **Public prototype:** [https://aqua-resilience.onrender.com](https://aqua-resilience.onrender.com)
 - **Repository:** [Terence-Sseremba/aqua-resilience](https://github.com/Terence-Sseremba/aqua-resilience)
 - **Closure record:** Prototype Closure and Contributor Handoff (AQ-R08), 21 December 2026.
