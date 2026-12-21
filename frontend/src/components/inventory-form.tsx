@@ -83,12 +83,12 @@ export function InventoryForm({
             Enter the people, the daily water they need, and each source you can use.
           </p>
         </div>
-        <Button type="button" variant="outline" size="touch" onClick={onLoadSample}>
+        <Button data-tour-target="sample" type="button" variant="outline" size="touch" onClick={onLoadSample}>
           Load simulated sample
         </Button>
       </div>
 
-      <fieldset className="space-y-4">
+      <fieldset data-tour-target="planning" className="space-y-4">
         <legend className="text-base font-medium">Planning figures</legend>
         <NumberField
           id="population"
@@ -138,7 +138,7 @@ export function InventoryForm({
         />
       </fieldset>
 
-      <fieldset className="space-y-4">
+      <fieldset data-tour-target="inventory" className="space-y-4">
         <legend className="text-base font-medium">Water resources</legend>
         <p className="text-sm text-muted-foreground">
           Operational and limited sources count toward available litres. Offline

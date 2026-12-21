@@ -16,7 +16,7 @@ import { makeFakeClient, makeNotionPage } from "../server/dist/notion/test-suppo
 
 assert.equal(process.env.AQ_OFFLINE,"1");
 for (const key of ["NOTION_TOKEN","NOTION_DATA_SOURCE_ID","GITHUB_OAUTH_CLIENT_ID","GITHUB_OAUTH_CLIENT_SECRET","GITHUB_ALLOWED_IDS","APP_ORIGIN"]) assert(!process.env[key], "Unexpected provider configuration");
-const evidence = resolve(process.argv[2] ?? "docs/aq-r07c.1-evidence");
+const evidence = process.argv[2] ? resolve(process.argv[2]) : await mkdtemp(join(tmpdir(), "aq-r07f-browser-"));
 await mkdir(evidence,{recursive:true});
 const staticRoot = await validateStaticRoot(resolve("frontend/dist"));
 const chrome = process.env.AQ_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -106,16 +106,192 @@ async function browserSession(f,width,height,run){
     await Promise.race([cdp("Browser.close").catch(()=>{}),delay(1000)]);
   }finally{ws?.close();if(browser.exitCode===null)browser.kill();}
 }
+
+async function verifyTour(b, width, f) {
+  const open = "!!document.querySelector('dialog.product-tour[open]')";
+  const progress = step => "document.querySelector('dialog progress')?.value === " + step;
+  const snapshot = "Array.from(document.querySelectorAll('form input, form select')).map(el => [el.id, el.value, el.checked])";
+  const bounds = "(()=>{const r=document.querySelector('.product-tour-card').getBoundingClientRect();return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight})()";
+  const targets = ["sample","planning","inventory","readiness","recommendations","saved"];
+  const aligned = step => `(()=>{
+    const target=document.querySelector('[data-tour-target="${targets[step-1]}"]');
+    const spotlight=document.querySelector('.product-tour-spotlight');
+    const card=document.querySelector('.product-tour-card');
+    if(!target||!spotlight||!card)return false;
+    const t=target.getBoundingClientRect(), s=spotlight.getBoundingClientRect(), c=card.getBoundingClientRect();
+    const overlap=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
+    return overlap(t,s)&&!overlap(c,s)&&s.left>=0&&s.top>=0&&s.right<=innerWidth&&s.bottom<=innerHeight;
+  })()`;
+  const readinessHeadingVisible = "(()=>{const h=document.querySelector('#readiness h2').getBoundingClientRect(),s=document.querySelector('.product-tour-spotlight')?.getBoundingClientRect();return !!s&&h.top>=s.top&&h.bottom<=s.bottom&&h.left>=s.left&&h.right<=s.right})()";
+  async function checkAccessibleDialog() {
+    const {nodes}=await b.cdp("Accessibility.getFullAXTree");
+    const modal=nodes.find(node=>!node.ignored && node.role?.value==="dialog");
+    assert(modal,"Modal missing from Chrome accessibility tree");
+    assert.equal(modal.name?.value,await b.evaluate("document.getElementById('tour-heading').textContent.trim()"));
+    assert.equal(modal.description?.value,await b.evaluate("document.getElementById('tour-description').textContent.trim()"));
+    assert(modal.properties?.some(property=>property.name==="modal" && property.value?.value===true),"Dialog must be exposed as modal");
+  }
+  async function expectStep(step) {
+    await b.wait(progress(step), "tour step "+step);
+    await b.wait(aligned(step), "Spotlight overlaps the intended target at step "+step);
+    assert(await b.evaluate(bounds), "Tour card clipped");
+    assert(await b.evaluate("document.activeElement.id === 'tour-heading'"), "Step heading focus");
+    await checkAccessibleDialog();
+    assert(await b.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),"Horizontal overflow");
+  }
+  async function resizeDuringStep(step, nextWidth, nextHeight, label) {
+    await b.evaluate("Array.from(document.querySelectorAll('dialog button')).find(el=>el.textContent.trim()==='Next').focus()");
+    await b.screenshot("tour-before-"+label);
+    await b.cdp("Emulation.setDeviceMetricsOverride",{width:nextWidth,height:nextHeight,deviceScaleFactor:1,mobile:nextWidth===375});
+    await b.wait("innerWidth === "+nextWidth,"Viewport resized");
+    await delay(350);
+    await b.screenshot("tour-after-"+label);
+    assert(await b.evaluate(progress(step)),"Resize changed the active step");
+    assert(await b.evaluate(aligned(step)),"Resize lost the intended target spotlight: "+label);
+    if(step===4) assert(await b.evaluate(readinessHeadingVisible),"Resize lost the readiness heading: "+label);
+    assert(await b.evaluate(bounds),"Resize clipped the tutorial card");
+    assert(await b.evaluate("document.activeElement.textContent.trim()==='Next'"),"Resize displaced keyboard focus");
+    assert(await b.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),"Resize caused horizontal overflow");
+  }
+  async function verifyRecommendationExplanation() {
+    const explanation=await b.evaluate("document.getElementById('tour-description').innerText");
+    assert(/overall assessment/i.test(explanation)&&/water.resource/i.test(explanation),"Step 5 must describe overall assessment and water-resource validity");
+  }
+  await b.wait(open, "first-visit welcome");
+  assert(await b.evaluate(b.has("Welcome to AquaResilience")));
+  assert(await b.evaluate(bounds));
+  await checkAccessibleDialog();
+  await b.screenshot("tour-welcome-"+width);
+  const empty = await b.evaluate(snapshot);
+  await b.button("Start tutorial");
+  await expectStep(1);
+  await b.screenshot("tour-step-1-"+width);
+  await b.evaluate("document.getElementById('population').focus()");
+  assert(await b.evaluate("document.activeElement.id === 'tour-heading'"), "Background must be inert");
+  await b.cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9,modifiers:8});
+  await b.cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9,modifiers:8});
+  assert(await b.evaluate("document.activeElement.textContent.trim() === 'Next'"), "Reverse tab wraps");
+  await b.cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
+  await b.cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
+  assert(await b.evaluate("document.activeElement.textContent.trim() === 'Skip tutorial'"), "Forward tab wraps");
+  for (let step=2;step<=6;step++) {
+    await b.button("Next");
+    await expectStep(step);
+    if(step===3) { await b.button("Back"); await expectStep(2); await b.button("Next"); await expectStep(3); }
+    await b.screenshot("tour-step-"+step+"-"+width);
+  }
+  await b.button("Finish");
+  await b.wait("!("+open+")", "finish");
+  assert.deepEqual(await b.evaluate(snapshot),empty);
+  assert(await b.evaluate("document.activeElement.textContent.trim()==='Take a tour'"));
+  await b.cdp("Page.reload"); await delay(800);
+  await b.wait(b.has("Load simulated sample"),"refresh");
+  assert(!await b.evaluate(open), "Completion survives refresh");
+  await b.sample();
+  await b.evaluate("(()=>{const el=document.getElementById('population');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'840');el.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  const populated=await b.evaluate(snapshot);
+  await b.button("Dark");
+  await b.cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await b.button("Take a tour");
+  await expectStep(1);
+  assert(await b.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.classList.contains('dark')"));
+  await b.button("Next"); await expectStep(2);
+  await b.screenshot("tour-dark-"+width);
+  const alternateWidth=width===1440?375:1440, alternateHeight=width===1440?812:1000;
+  // A small height change while the target remains visible must not pull the
+  // page elsewhere or advance the tour.
+  const originalHeight=width===1440?1000:812;
+  const scrollBefore=await b.evaluate("scrollY");
+  await b.cdp("Emulation.setDeviceMetricsOverride",{width,height:originalHeight+20,deviceScaleFactor:1,mobile:width===375});
+  await b.wait("innerHeight === "+(originalHeight+20),"Small viewport height change");
+  await delay(250);
+  assert(await b.evaluate(aligned(2)),"Visible target lost its spotlight after a small resize");
+  assert(Math.abs((await b.evaluate("scrollY"))-scrollBefore)<=1,"Visible target was unnecessarily scrolled");
+  await b.cdp("Emulation.setDeviceMetricsOverride",{width,height:originalHeight,deviceScaleFactor:1,mobile:width===375});
+  await b.wait("innerHeight === "+originalHeight,"Original viewport height restored");
+  await expectStep(2);
+  await resizeDuringStep(2,alternateWidth,alternateHeight,"planning-"+width+"-to-"+alternateWidth);
+  await resizeDuringStep(2,width,width===1440?1000:812,"planning-"+alternateWidth+"-to-"+width+"-return");
+  await b.button("Next"); await expectStep(3);
+  await b.button("Next"); await expectStep(4);
+  await resizeDuringStep(4,alternateWidth,alternateHeight,"readiness-"+width+"-to-"+alternateWidth);
+  await b.button("Back"); await expectStep(3);
+  await b.button("Next"); await expectStep(4);
+  await resizeDuringStep(4,width,width===1440?1000:812,"readiness-"+alternateWidth+"-to-"+width+"-return");
+  await b.button("Next"); await expectStep(5);
+  await verifyRecommendationExplanation();
+  assert(await b.evaluate("document.querySelector('[data-tour-target=recommendations]').innerText.includes('Check alternative sources')"),"Valid assessment should show recommendations");
+  await b.screenshot("tour-valid-recommendations-"+width);
+  await resizeDuringStep(5,alternateWidth,alternateHeight,"recommendations-"+width+"-to-"+alternateWidth);
+  await resizeDuringStep(5,width,width===1440?1000:812,"recommendations-"+alternateWidth+"-to-"+width+"-return");
+  await b.button("Next"); await expectStep(6);
+  await b.cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+  await b.cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+  await b.wait("!("+open+")","Escape dismisses");
+  assert.deepEqual(await b.evaluate(snapshot),populated);
+  await b.button("Light");
+  await b.cdp("Emulation.setEmulatedMedia",{features:[]});
+  await b.evaluate("(()=>{const el=document.querySelector('form input[placeholder=\"Community borehole\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'');el.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await b.wait(b.has("Fix the inventory first"),"Invalid water resource with valid planning figures");
+  assert.deepEqual(await b.evaluate("['population','litres-per-person','planning-days'].map(id=>document.getElementById(id).value)"),["840","20","7"]);
+  const invalidInputs=await b.evaluate(snapshot);
+  await b.button("Take a tour"); await expectStep(1);
+  for(let step=2;step<=5;step++){await b.button("Next");await expectStep(step);}
+  await verifyRecommendationExplanation();
+  assert(await b.evaluate("document.querySelector('[data-tour-target=recommendations]').innerText.includes('Fix the inventory first')"),"Invalid resource must prevent recommendations");
+  await b.screenshot("tour-invalid-resource-"+width);
+  await b.button("Skip tutorial");
+  await b.wait("!("+open+")","Invalid resource tour dismissed");
+  assert.deepEqual(await b.evaluate(snapshot),invalidInputs);
+  await b.evaluate("localStorage.removeItem('aquaresilience.tour.v1')");
+  await b.cdp("Page.reload"); await delay(800); await b.wait(open,"welcome after clearing preference");
+  await b.button("Skip tutorial"); await b.wait("!("+open+")","welcome skipped");
+  await b.cdp("Page.reload"); await delay(800); await b.wait(b.has("Load simulated sample"),"skip refresh");
+  assert(!await b.evaluate(open),"Skip survives refresh");
+  const {identifier}=await b.cdp("Page.addScriptToEvaluateOnNewDocument",{source:"Storage.prototype.getItem=Storage.prototype.setItem=function(){throw new DOMException('Unavailable','SecurityError')}"});
+  await b.cdp("Page.reload"); await delay(800); await b.wait(open,"storage unavailable welcome");
+  await b.button("Skip tutorial"); await b.wait("!("+open+")","storage unavailable dismissal");
+  await b.button("Take a tour"); await expectStep(1);
+  await b.evaluate("document.querySelector('[data-tour-target=planning]').removeAttribute('data-tour-target')");
+  await b.button("Next"); await b.wait(progress(2),"missing target step");
+  assert(!await b.evaluate("!!document.querySelector('.product-tour-spotlight')"));
+  await b.button("Next"); await expectStep(3);
+  await b.button("Back"); await b.wait(progress(2),"Missing target revisited safely");
+  assert(!await b.evaluate("!!document.querySelector('.product-tour-spotlight')"));
+  await b.evaluate("document.getElementById('population').closest('fieldset').setAttribute('data-tour-target','planning');window.dispatchEvent(new Event('resize'))");
+  await expectStep(2);
+  await b.button("Skip tutorial");
+  await b.cdp("Page.removeScriptToEvaluateOnNewDocument",{identifier});
+  await b.cdp("Page.reload"); await delay(800); await b.wait(b.has("Load simulated sample"),"restored storage");
+  assert(!await b.evaluate(open));
+  assert.equal(f.count(),0);
+  assert.equal(f.oauthCalls(),0);
+  assert(!b.network.some(r=>r.path.startsWith("/api/actions") || r.path==="/auth/login"));
+}
+
 for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
   const f=await fixture(port);
   try{
     await browserSession(f,width,height,async b=>{
+      await verifyTour(b,width,f);
       await b.sample();await b.checkLayout();
       assert.equal(f.count(),0);assert(!b.network.some(r=>r.path.startsWith("/api/actions")));
       await b.screenshot("public-"+width);
       await b.evaluate("(()=>{const el=document.getElementById('population');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'840');el.dispatchEvent(new Event('input',{bubbles:true}));})()");
       await b.wait(b.has("16,800"),"modified calculations");
       await b.login(42);await b.wait(b.has(seedTitle),"approved saved record");await b.sample();
+      assert(!await b.evaluate("!!document.querySelector('dialog.product-tour[open]')"),"Tour dismissal survives authentication redirect");
+      const mutationsBefore=f.client.createCalls.length+f.client.updateCalls.length;
+      const oauthBefore=f.oauthCalls();
+      const authorizedInputs=await b.evaluate("Array.from(document.querySelectorAll('form input, form select')).map(el=>[el.id,el.value,el.checked])");
+      await b.button("Take a tour");
+      for(let step=1;step<6;step++) { await b.wait("document.querySelector('dialog progress')?.value === "+step,"authorized tour");await b.button("Next"); }
+      await b.wait("document.querySelector('dialog progress')?.value === 6","authorized saved-actions tour");
+      await b.screenshot("tour-authorized-"+width);
+      await b.button("Finish");
+      assert.deepEqual(await b.evaluate("Array.from(document.querySelectorAll('form input, form select')).map(el=>[el.id,el.value,el.checked])"),authorizedInputs);
+      assert.equal(f.client.createCalls.length+f.client.updateCalls.length,mutationsBefore);
+      assert.equal(f.oauthCalls(),oauthBefore);
       await b.wait("!!document.querySelector('button[aria-label^=\"Save action:\"][aria-disabled=\"false\"]')","save enabled");
       await b.click('button[aria-label^="Save action:"][aria-disabled="false"]');
       await b.wait("!!document.getElementById('saved-action-"+createdId+"')","saved recommendation rendered");
@@ -130,13 +306,15 @@ for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
       assert(await b.evaluate(b.has("6.2")));await b.cdp("Page.navigate",{url:f.base+"/?history=1"});await b.wait("location.search===\"?history=1\" && document.body?.innerText.includes(\"Sign in with GitHub\")","history destination");const history=await b.cdp("Page.getNavigationHistory");await b.cdp("Page.navigateToHistoryEntry",{entryId:history.entries[history.currentIndex-1].id});await b.wait(b.has("Sign in with GitHub"),"history restoration");assert(!await b.evaluate(b.has(seedTitle)));
       const before=f.count();const oauth=f.oauthCalls();await b.login(43);await b.wait(b.has("Sign-in was not authorized"),"unapproved sign-in");assert.equal(f.oauthCalls()-oauth,2);assert.equal(f.count(),before);assert(!await b.evaluate(b.has(seedTitle)));await b.sample();
       await b.screenshot("denied-"+width,"#saved-actions-title");
-      summary.push({viewport:width,publicProviderCalls:0,unapprovedProviderCalls:0,approvedProviderCalls:f.count(),createCalls:f.client.createCalls.length,updateCalls:f.client.updateCalls.length,delayedLogout:"PASS",historyRevalidation:"PASS",keyboardSignIn:"PASS"});
+      summary.push({viewport:width,tour:"PASS",tourResponsiveSpotlight:"PASS",tourRecommendationsAccuracy:"PASS",tourStorageFallback:"PASS",tourInputPreservation:"PASS",tourAuthenticationRedirect:"PASS",tourKeyboard:"PASS",tourAccessibilityTree:"PASS",tourReducedMotion:"PASS",publicProviderCalls:0,unapprovedProviderCalls:0,approvedProviderCalls:f.count(),createCalls:f.client.createCalls.length,updateCalls:f.client.updateCalls.length,delayedLogout:"PASS",historyRevalidation:"PASS",keyboardSignIn:"PASS"});
     });
   }finally{await f.close();}
 }
 const f=await fixture(43131);
 try{
   await browserSession(f,1440,1000,async b=>{
+    await b.wait("!!document.querySelector('dialog.product-tour[open]')","first-visit welcome");
+    await b.button("Skip tutorial");
     await b.sample();await b.login(42);await b.wait(b.has(seedTitle),"approved fixture");
     f.advance(31*60*1000);await b.evaluate("window.dispatchEvent(new Event('focus'))");await b.wait(b.has("Sign in with GitHub"),"expired session");assert(!await b.evaluate(b.has(seedTitle)));
     await b.sample();await b.screenshot("expired-1440","#saved-actions-title");

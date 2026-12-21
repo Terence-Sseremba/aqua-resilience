@@ -43,7 +43,7 @@ export function ReadinessDashboard({
   const noDemand = result?.status === "no-demand";
 
   return (
-    <section id="readiness" tabIndex={-1} className="scroll-mt-6 space-y-4 outline-none">
+    <section id="readiness" data-tour-target="readiness" tabIndex={-1} className="scroll-mt-6 space-y-4 outline-none">
       <div className="space-y-2">
         <h2 className="text-xl font-semibold tracking-tight">Readiness</h2>
         <p className="text-sm text-muted-foreground">
@@ -142,7 +142,7 @@ export function ReadinessDashboard({
         </div>
       ) : null}
 
-      <div className="space-y-3">
+      <div data-tour-target="recommendations" className="space-y-3">
         <h3 className="text-sm font-medium">Suggested actions</h3>
         {actions.length > 0 ? (
           <>
