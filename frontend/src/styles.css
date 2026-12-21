@@ -218,3 +218,37 @@
     animation: none !important;
   }
 }
+
+/* A native modal keeps the planning form and other dialogs out of the tab order. */
+.ussd-launcher {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 20;
+}
+
+.ussd-simulator {
+  position: fixed;
+  inset: auto max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  width: min(26rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 8px 36px rgb(0 0 0 / 24%);
+}
+
+.ussd-simulator::backdrop { background: rgb(0 0 0 / 45%); }
+body:has(.ussd-simulator[open]) { overflow: hidden; }
+
+@media (max-width: 480px) {
+  .ussd-simulator { inset: auto 12px 12px; width: auto; max-width: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ussd-simulator *, .ussd-launcher { transition: none !important; animation: none !important; }
+}

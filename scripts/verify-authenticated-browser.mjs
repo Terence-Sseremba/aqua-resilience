@@ -140,7 +140,8 @@ async function verifyTour(b, width, f) {
     assert(await b.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),"Horizontal overflow");
   }
   async function resizeDuringStep(step, nextWidth, nextHeight, label) {
-    await b.evaluate("Array.from(document.querySelectorAll('dialog button')).find(el=>el.textContent.trim()==='Next').focus()");
+    const control = step === 7 ? "Finish" : "Next";
+    await b.evaluate(`Array.from(document.querySelectorAll('dialog.product-tour button')).find(el=>el.textContent.trim()===${JSON.stringify(control)}).focus()`);
     await b.screenshot("tour-before-"+label);
     await b.cdp("Emulation.setDeviceMetricsOverride",{width:nextWidth,height:nextHeight,deviceScaleFactor:1,mobile:nextWidth===375});
     await b.wait("innerWidth === "+nextWidth,"Viewport resized");
@@ -150,7 +151,7 @@ async function verifyTour(b, width, f) {
     assert(await b.evaluate(aligned(step)),"Resize lost the intended target spotlight: "+label);
     if(step===4) assert(await b.evaluate(readinessHeadingVisible),"Resize lost the readiness heading: "+label);
     assert(await b.evaluate(bounds),"Resize clipped the tutorial card");
-    assert(await b.evaluate("document.activeElement.textContent.trim()==='Next'"),"Resize displaced keyboard focus");
+    assert(await b.evaluate(`document.activeElement.textContent.trim()===${JSON.stringify(control)}`),"Resize displaced keyboard focus");
     assert(await b.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),"Resize caused horizontal overflow");
   }
   async function verifyRecommendationExplanation() {
@@ -227,6 +228,10 @@ async function verifyTour(b, width, f) {
   await b.button("Next"); await expectStep(6);
   await b.button("Next"); await expectStep(7);
   await b.screenshot("tour-ussd-dark-"+width);
+  await resizeDuringStep(7,alternateWidth,alternateHeight,"ussd-"+width+"-to-"+alternateWidth);
+  await resizeDuringStep(7,width,originalHeight,"ussd-"+alternateWidth+"-to-"+width+"-return");
+  await b.evaluate("document.querySelector('[data-tour-target=ussd]').click()");
+  assert(!await b.evaluate("document.getElementById('ussd-demonstration').open"),"Tutorial and simulator must not overlap");
   await b.cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
   await b.cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
   await b.wait("!("+open+")","Escape dismisses");
@@ -272,41 +277,121 @@ async function verifyTour(b, width, f) {
 }
 
 async function verifyUssd(b, width, f) {
+  const open = "document.getElementById('ussd-demonstration').open";
   const message = text => `document.querySelector('[data-ussd-message]').textContent.includes(${JSON.stringify(text)})`;
-  async function choose(number) {
-    await b.evaluate(`Array.from(document.querySelectorAll('#ussd-demonstration button')).find(el=>el.textContent.trim()===${JSON.stringify(String(number))}).click()`);
-    await b.button("Send");
+  const snapshot = "Array.from(document.querySelectorAll('main form input,main form select')).filter(el=>el.id!=='ussd-choice').map(el=>[el.id,el.value,el.checked])";
+  async function key(key, code, virtualKey, modifiers=0) {
+    for (const type of ["keyDown", "keyUp"]) await b.cdp("Input.dispatchKeyEvent", {type,key,code,windowsVirtualKeyCode:virtualKey,modifiers});
   }
-  const before = f.count();
-  await b.click('a[href="#ussd-demonstration"]');
-  await b.wait(message("AquaResilience Farmer"),"USSD main menu");
-  await b.checkLayout();
-  await b.screenshot("ussd-menu-"+width,"#ussd-demonstration");
-  await choose(9);
-  await b.wait(b.has("Choose a number from 1 to 2"),"invalid option stays in menu");
+  async function pointerButton(label) {
+    const point = await b.evaluate(`(()=>{const el=Array.from(document.querySelectorAll('#ussd-demonstration button')).find(el=>el.textContent.trim()===${JSON.stringify(label)});el.scrollIntoView({block:'center',inline:'nearest'});const r=el.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))}})()`);
+    assert(point.hit, `Control ${label} is blocked or clipped`);
+    await b.cdp("Input.dispatchMouseEvent",{type:"mousePressed",x:point.x,y:point.y,button:"left",clickCount:1});
+    await b.cdp("Input.dispatchMouseEvent",{type:"mouseReleased",x:point.x,y:point.y,button:"left",clickCount:1});
+  }
+  async function choose(number) {
+    await pointerButton(String(number));
+    await pointerButton("Send");
+  }
+  async function input(value, textarea=false) {
+    await b.evaluate(`(()=>{const el=document.getElementById('ussd-choice');el.focus();Object.getOwnPropertyDescriptor(${textarea ? "HTMLTextAreaElement" : "HTMLInputElement"}.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+  }
+  async function dial() {
+    await pointerButton("Use example code");
+    await pointerButton("Dial");
+    await b.wait(message("AquaResilience Farmer"),"USSD main menu");
+  }
+  async function restart() {
+    await pointerButton("Restart USSD session");
+    await b.wait(message("*000#"),"simulated dialer restarted");
+  }
+  async function layout() {
+    await b.checkLayout();
+    assert(await b.evaluate(`(()=>{const el=document.getElementById('ussd-demonstration'),r=el.getBoundingClientRect();return r.top>=0&&r.left>=0&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1})()`),"Simulator bounds or horizontal overflow");
+  }
+  async function launch() {
+    await b.evaluate("document.querySelector('[data-tour-target=ussd]').focus()");
+    assert(await b.evaluate("document.activeElement.matches('[data-tour-target=ussd]')"),"Launcher keyboard focus");
+    await key(" ","Space",32);
+    await b.wait(open,"simulator opened by keyboard");
+    await layout();
+    const {nodes}=await b.cdp("Accessibility.getFullAXTree");
+    assert(nodes.some(node=>!node.ignored&&node.role?.value==="dialog"&&node.name?.value==="USSD demonstration"&&node.properties?.some(p=>p.name==="modal"&&p.value?.value===true)),"Accessible modal missing");
+    await b.evaluate("document.getElementById('population').focus()");
+    assert(await b.evaluate("document.getElementById('ussd-demonstration').contains(document.activeElement)"),"Background not inert");
+  }
+  await b.sample();
+  await b.wait(b.has("Sign in with GitHub"),"initial public session check settled");
+  const before = f.count(), oauthBefore=f.oauthCalls(), netBefore=b.network.length, values=await b.evaluate(snapshot);
+  await b.evaluate("window.ussdRevalidationEvents=[];window.addEventListener('focus',()=>window.ussdRevalidationEvents.push('focus'));window.addEventListener('pageshow',()=>window.ussdRevalidationEvents.push('pageshow'));document.addEventListener('visibilitychange',()=>window.ussdRevalidationEvents.push('visibilitychange'))");
+  await b.screenshot("ussd-launcher-"+width);
+  await launch();
+  await b.screenshot("ussd-dialer-"+width);
+  await key("Tab","Tab",9,8);
+  assert(await b.evaluate("document.activeElement.textContent.trim()==='Restart USSD session'"),"Reverse focus wrap");
+  await key("Tab","Tab",9);
+  assert(await b.evaluate("document.activeElement.getAttribute('aria-label')==='Close USSD simulator'"),"Forward focus wrap");
+  await input("*123#"); await pointerButton("Dial");
+  await b.wait(b.has("Enter the simulated code"),"wrong code rejected");
+  await pointerButton("Clear");
+  for(const digit of ["*","0","0","0","#"]) await pointerButton(digit);
+  await pointerButton("Dial"); await b.wait(message("AquaResilience Farmer"),"dial code accepted");
+  await b.screenshot("ussd-menu-"+width);
+  await choose(9); await b.wait(b.has("Choose a number from 1 to 3"),"invalid option stays in menu");
   await choose(1); await b.wait(message("Select your region"),"region menu");
   await choose(1); await b.wait(message("Which crop"),"crop menu");
-  await choose(1); await b.wait(message("How reliable"),"water access menu");
-  await choose(1); await b.wait(message("GOOD PREPAREDNESS"),"completed planting journey");
-  await b.screenshot("ussd-assessment-"+width,"#ussd-demonstration");
-  await b.button("Restart USSD session"); await b.wait(message("AquaResilience Farmer"),"session restarted");
-  await choose(2); await b.wait(message("Water preparedness"),"water guidance menu");
-  await choose(3); await b.wait(message("backup source"),"water guidance result");
-  await b.button("Dark");
-  await b.screenshot("ussd-guidance-dark-"+width,"#ussd-demonstration");
-  await b.checkLayout();
+  await choose(1); await b.wait(message("rainfall"),"rainfall menu");
+  await choose(1); await b.wait(message("How reliable"),"water menu");
+  await choose(1); await b.wait(message("GOOD PREPAREDNESS"),"supported planting result");
+  await layout(); await b.screenshot("ussd-assessment-"+width);
+  await restart(); await dial();
+  await choose(1); await choose(2); await choose(7);
+  await b.wait(message("Enter the name"),"custom crop");
+  await input("x".repeat(61),true); await pointerButton("Send");
+  await b.wait(b.has("Enter 1-60 characters"),"excessive crop rejected");
+  await input("Matooke",true); await pointerButton("Send");
+  await choose(5); await b.wait(message("Describe the rainfall"),"rainfall text");
+  await input("Two short showers",true); await pointerButton("Send");
+  await choose(5); await b.wait(message("Describe your water access"),"water text");
+  await input("Shared tank often empty",true);
+  await b.screenshot("ussd-custom-text-"+width);
+  await pointerButton("Close"); await b.wait("!("+open+")","close button");
+  assert(await b.evaluate("document.activeElement.matches('[data-tour-target=ussd]')"),"Close focus restoration");
+  await launch();
+  assert.equal(await b.evaluate("document.getElementById('ussd-choice').value"),"Shared tank often empty");
+  await pointerButton("Send"); await b.wait(message("Insufficient information"),"custom context result");
+  for(const value of ["Matooke","Two short showers","Shared tank often empty"]) assert(await b.evaluate(message(value)),"Context lost: "+value);
+  await layout(); await b.screenshot("ussd-insufficient-"+width);
+  await key("Escape","Escape",27); await b.wait("!("+open+")","Escape closes simulator");
+  assert(await b.evaluate("document.activeElement.matches('[data-tour-target=ussd]')"),"Escape focus restoration");
+  await b.button("Dark"); await launch();
+  assert(await b.evaluate(message("Matooke")),"Closed completed session was lost");
+  await restart(); await dial(); await choose(1); await choose(1); await choose(1); await choose(4); await choose(4);
+  await b.wait(message("Insufficient information"),"unknown rainfall and water result");
+  assert(await b.evaluate(message("Not sure")),"Uncertain answers lost");
+  await restart(); await dial(); await choose(2); await choose(3);
+  await b.wait(message("backup source"),"water shortage guidance");
+  await layout(); await b.screenshot("ussd-guidance-dark-"+width);
+  await restart(); await dial(); await choose(3); await b.wait(message("simulated service"),"about service");
+  await restart(); assert(!await b.evaluate(message("Matooke")),"Restart retained context");
+  await pointerButton("Close"); await b.wait("!("+open+")","simulator closed");
   await b.button("Light");
-  await b.button("Restart USSD session");
+  assert.deepEqual(await b.evaluate(snapshot),values,"Planning figures changed during simulator use");
   assert.equal(f.count(),before);
-  assert.equal(f.oauthCalls(),0);
+  assert.equal(f.oauthCalls(),oauthBefore);
+  const operations=b.network.slice(netBefore).filter(r=>r.path.startsWith("/api/actions")||r.path.startsWith("/auth/"));
+  const revalidationEvents=await b.evaluate("window.ussdRevalidationEvents");
+  console.log("USSD network evidence",width,JSON.stringify({operations,revalidationEvents}));
+  assert(operations.every(r=>r.path==="/auth/session"&&r.method==="GET"),"Unexpected authentication or persistence operation");
+  assert(operations.length<=revalidationEvents.length,"Unexpected session probes outside existing revalidation events");
+  return {sessionProbes:operations.length,revalidationEvents};
 }
-
 for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
   const f=await fixture(port);
   try{
     await browserSession(f,width,height,async b=>{
       await verifyTour(b,width,f);
-      await verifyUssd(b,width,f);
+      const ussdNetwork=await verifyUssd(b,width,f);
       await b.sample();await b.checkLayout();
       assert.equal(f.count(),0);assert(!b.network.some(r=>r.path.startsWith("/api/actions")));
       await b.screenshot("public-"+width);
@@ -341,7 +426,7 @@ for(const [width,height,port] of [[1440,1000,43129],[375,812,43130]]){
       assert(await b.evaluate(b.has("6.2")));await b.cdp("Page.navigate",{url:f.base+"/?history=1"});await b.wait("location.search===\"?history=1\" && document.body?.innerText.includes(\"Sign in with GitHub\")","history destination");const history=await b.cdp("Page.getNavigationHistory");await b.cdp("Page.navigateToHistoryEntry",{entryId:history.entries[history.currentIndex-1].id});await b.wait(b.has("Sign in with GitHub"),"history restoration");assert(!await b.evaluate(b.has(seedTitle)));
       const before=f.count();const oauth=f.oauthCalls();await b.login(43);await b.wait(b.has("Sign-in was not authorized"),"unapproved sign-in");assert.equal(f.oauthCalls()-oauth,2);assert.equal(f.count(),before);assert(!await b.evaluate(b.has(seedTitle)));await b.sample();
       await b.screenshot("denied-"+width,"#saved-actions-title");
-      summary.push({viewport:width,ussd:"PASS",tour:"PASS",tourResponsiveSpotlight:"PASS",tourRecommendationsAccuracy:"PASS",tourStorageFallback:"PASS",tourInputPreservation:"PASS",tourAuthenticationRedirect:"PASS",tourKeyboard:"PASS",tourAccessibilityTree:"PASS",tourReducedMotion:"PASS",publicProviderCalls:0,unapprovedProviderCalls:0,approvedProviderCalls:f.count(),createCalls:f.client.createCalls.length,updateCalls:f.client.updateCalls.length,delayedLogout:"PASS",historyRevalidation:"PASS",keyboardSignIn:"PASS"});
+      summary.push({viewport:width,ussd:"PASS",ussdNetwork,tour:"PASS",tourResponsiveSpotlight:"PASS",tourRecommendationsAccuracy:"PASS",tourStorageFallback:"PASS",tourInputPreservation:"PASS",tourAuthenticationRedirect:"PASS",tourKeyboard:"PASS",tourAccessibilityTree:"PASS",tourReducedMotion:"PASS",publicProviderCalls:0,unapprovedProviderCalls:0,approvedProviderCalls:f.count(),createCalls:f.client.createCalls.length,updateCalls:f.client.updateCalls.length,delayedLogout:"PASS",historyRevalidation:"PASS",keyboardSignIn:"PASS"});
     });
   }finally{await f.close();}
 }

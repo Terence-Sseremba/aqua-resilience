@@ -77,7 +77,7 @@ export function AssessmentApp() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-24 md:px-6">
         <div className="mb-6 rounded-lg border border-border bg-muted px-4 py-3" role="note">
           <p className="text-sm font-medium">Simulation</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -85,7 +85,6 @@ export function AssessmentApp() {
             measurement, a sensor reading, or a forecast.
           </p>
           <p className="mt-2 text-sm">Source of these numbers: {originLabel(origin)}.</p>
-          <a href="#ussd-demonstration" data-tour-target="ussd" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-4 text-sm font-medium">Try the USSD demonstration</a>
           <p className="mt-3 flex items-baseline justify-between gap-3 text-sm font-medium lg:hidden">
             <span>
               {liveStatus ? statusTitle(liveStatus) : "Readiness is waiting"}

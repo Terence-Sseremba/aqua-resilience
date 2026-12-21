@@ -37,7 +37,7 @@ const steps = [
   {
     target: "ussd",
     title: "USSD demonstration",
-    description: "Try the phone-style numbered menus to explore crop planting and water preparedness in Uganda. The assessment uses simulated environmental information, so check local conditions before planting.",
+    description: "Open the floating USSD demo button, dial the example code and use the keypad or type answers. Explore planting and water preparedness using simulated information. Close the simulator to return to your planning figures.",
   },
 ] as const;
 
